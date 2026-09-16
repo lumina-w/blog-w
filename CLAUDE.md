@@ -20,8 +20,40 @@ CMS. Publica sobre desarrollo de software, SaaS, seguridad y casos de estudio.
 No hay suite de tests ni linter configurados. `npm run build` es la única
 verificación real que existe: falla si el frontmatter de un post no cumple el
 esquema de la colección, así que córrelo siempre antes de dar por buena una tarea.
+Una tarea se considera terminada cuando `npm run build` pasa sin errores.
 
 Node 20+ (fijado también en `netlify.toml`).
+
+## Git
+
+**Branches:** `<tipo>/<descripcion-en-kebab-case>` con el tipo de Conventional
+Commits, ej. `docs/add-claude-md`. Los commits `[ADDING] --slug` / `[UPDATING]
+--slug` que aparecen en el log los genera Decap CMS (`git-gateway`) cuando alguien
+publica contenido desde `/admin`; no es un patrón a imitar a mano.
+
+**Commits:** Conventional Commits en inglés para cambios de código (`feat:`,
+`docs:`...). El contenido del blog lo commitea el CMS automáticamente.
+
+**Nunca hagas push directo a `main`.** Netlify hace deploy a producción en cada
+push a esa rama (`netlify.toml` + backend `git-gateway` de Decap apuntan a
+`main`). Todo cambio de código pasa por PR.
+
+## Seguridad
+
+No hay secrets en este repo: la autenticación de Decap CMS (Netlify Identity +
+token de `git-gateway`) vive en el dashboard de Netlify, no en el código. No hay
+`.env` ni variables sensibles versionadas; que siga así.
+
+## Base de datos
+
+No aplica. Sitio estático sin base de datos; el contenido vive como Markdown en
+`src/content/post/`.
+
+## Comandos permitidos sin confirmación
+
+Los de la tabla de arriba (`dev`, `build`, `preview`, `prettier --write`) y
+comandos de solo lectura (`git status`, `git log`, `git diff`, `ls`, `find`,
+`grep`, `cat`).
 
 ## Stack
 
@@ -96,3 +128,7 @@ mano suelen estar en `public/images/`.
 - No conviertas componentes `.astro` a React sin necesidad real de interactividad.
   React aquí son islas puntuales, no el modo por defecto.
 - El copy del sitio va en español.
+- No hagas push ni merge directo a `main` (ver sección Git): dispara deploy a
+  producción.
+- No corras comandos destructivos (`rm -rf`, `git reset --hard`, `git push
+  --force`) sin confirmación explícita.
