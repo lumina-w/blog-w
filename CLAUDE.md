@@ -26,13 +26,19 @@ Node 20+ (fijado también en `netlify.toml`).
 
 ## Git
 
-**Branches:** `<tipo>/<descripcion-en-kebab-case>` con el tipo de Conventional
-Commits, ej. `docs/add-claude-md`. Los commits `[ADDING] --slug` / `[UPDATING]
+**Branches:** `<type>/<short-kebab-description>`. Allowed types: `feature`,
+`fix`, `chore`, `refactor`, `docs`, `test`, `security`, e.g.
+`docs/add-claude-md`. Los commits `[ADDING] --slug` / `[UPDATING]
 --slug` que aparecen en el log los genera Decap CMS (`git-gateway`) cuando alguien
 publica contenido desde `/admin`; no es un patrón a imitar a mano.
 
-**Commits:** Conventional Commits en inglés para cambios de código (`feat:`,
-`docs:`...). El contenido del blog lo commitea el CMS automáticamente.
+**Commits:** Conventional Commits in English for code changes,
+`<type>(<scope>): <imperative summary>`, with a mandatory scope, lowercase after
+the colon, no trailing period, under ~72 characters, no em-dash (U+2014).
+Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
+`ci`, `chore`, `revert`. Scopes: `api`, `ui`, `db`, `auth`, `ci`, `deploy`,
+`docs`, `config`, `tests`, `security`, `deps`, `core`. El contenido del blog lo
+commitea el CMS automáticamente.
 
 **Nunca hagas push directo a `main`.** Netlify hace deploy a producción en cada
 push a esa rama (`netlify.toml` + backend `git-gateway` de Decap apuntan a
