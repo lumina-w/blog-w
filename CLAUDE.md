@@ -38,6 +38,22 @@ publica contenido desde `/admin`; no es un patrón a imitar a mano.
 push a esa rama (`netlify.toml` + backend `git-gateway` de Decap apuntan a
 `main`). Todo cambio de código pasa por PR.
 
+**Claude workflow.** This repo has no `dev` or `stg` branch: `main` is the only
+long-lived branch. Claude may commit, push and open pull requests here, but only
+through this flow, with one branch and one PR per task:
+
+1. `git fetch`, then create the task branch from an up-to-date `main`, named
+   `<type>/<short-kebab-description>` (types: `feature`, `fix`, `chore`,
+   `refactor`, `docs`, `test`, `security`).
+2. Commit with a Conventional Commits message in English,
+   `<type>(<scope>): <imperative summary>`, always with a scope. Run the build
+   first; never commit red.
+3. Push only the task branch and open the PR with base `main`. Netlify deploys
+   on merge, so the PR is the last gate.
+4. Never push to or merge into `main`, and never merge a PR unless the user
+   says so explicitly. Content commits made by Decap CMS are the only ones that
+   land on `main` without a PR.
+
 ## Seguridad
 
 No hay secrets en este repo: la autenticación de Decap CMS (Netlify Identity +
