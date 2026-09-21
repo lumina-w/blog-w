@@ -13,7 +13,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
   const { username } = await params;
   const session = await getServerSession(authOptions);
 
-  const user = await db.user.findUnique({ where: { id: username }, select: publicAuthorSelect });
+  const user = await db.user.findUnique({ where: { username }, select: publicAuthorSelect });
   if (!user) notFound();
 
   const [posts, followersCount, followingCount] = await Promise.all([

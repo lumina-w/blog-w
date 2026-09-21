@@ -41,13 +41,14 @@ npm run dev
 ```
 src/
 ├── app/              # Rutas (App Router): páginas + API routes
-├── components/       # Navbar, Footer, PostCard, AuthorCard, CommentThread, ComposeForm
+├── components/       # Navbar, Footer, PostCard, AuthorCard, CommentThread, ComposeForm, InviteForm
 ├── lib/              # auth.ts, db.ts, supabase.ts, brevo.ts, utils.ts
 ├── styles/           # globals.css (tokens de diseño en @theme)
 └── types/            # tipos compartidos
 
 prisma/
-└── schema.prisma     # User, Post, Comment, Favorite, Follow, Notification, Account, Session
+└── schema.prisma     # User (con username), Post, Comment, Favorite, Follow, Notification,
+                       # Invitation, Account, Session
 
 public/
 ├── brand/            # Logo y favicon
@@ -57,9 +58,11 @@ public/
 
 ## Auth
 
-NextAuth con tres formas de entrar: GitHub, Google, y cuentas de invitación (email +
-contraseña, creadas manualmente por Valentina). Solo el email en `ADMIN_EMAIL` puede
-acceder a `/admin/compose`.
+NextAuth sin password: GitHub o Google, sobre una cuenta que ya existe. El alta es por
+invitación — Valentina crea una fila en `Invitation`, la persona entra a
+`/auth/invite/[token]`, elige `username` y nombre, y desde ahí ya queda logueada; un
+login posterior por GitHub/Google con el mismo email se vincula a esa cuenta. Solo el
+email en `ADMIN_EMAIL` puede acceder a `/admin/compose`.
 
 ## Despliegue
 
