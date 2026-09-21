@@ -34,9 +34,9 @@ Node 20+.
 
 **Branches:** `<type>/<short-kebab-description>`. Allowed types: `feature`,
 `fix`, `chore`, `refactor`, `docs`, `test`, `security`, e.g.
-`docs/add-claude-md`. Los commits `[ADDING] --slug` / `[UPDATING]
---slug` que aparecen en el log los genera Decap CMS (`git-gateway`) cuando alguien
-publica contenido desde `/admin`; no es un patrón a imitar a mano.
+`docs/add-claude-md`. Los commits `[ADDING] --slug` / `[UPDATING] --slug` que
+aparecen en el log viejo los generaba Decap CMS (`git-gateway`) en el sitio
+Astro; ya no aplica desde la migración a Next.js, no es un patrón a imitar.
 
 **Commits:** Conventional Commits in English for code changes,
 `<type>(<scope>): <imperative summary>`, with a mandatory scope, lowercase after
@@ -46,9 +46,8 @@ Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
 `docs`, `config`, `tests`, `security`, `deps`, `core`. El contenido del blog lo
 commitea el CMS automáticamente.
 
-**Nunca hagas push directo a `main`.** Netlify hace deploy a producción en cada
-push a esa rama (`netlify.toml` + backend `git-gateway` de Decap apuntan a
-`main`). Todo cambio de código pasa por PR.
+**Nunca hagas push directo a `main`.** Vercel hace deploy a producción en cada
+push a esa rama. Todo cambio de código pasa por PR.
 
 **Claude workflow.** Este repo tiene tres ramas de larga vida: `dev` (integración),
 `stg` (staging / pre-producción) y `main` (producción). Claude nunca trabaja
@@ -63,11 +62,45 @@ branch y un PR por tarea:
    primero; nunca commitees en rojo.
 3. Push solo de la rama de tarea, y abre el PR con base `dev`.
 4. Una vez el trabajo en `dev` está validado, promuévelo a `stg` (PR
-   `dev` → `stg`) y de ahí a `main` (PR `stg` → `main`). Netlify deploya a
+   `dev` → `stg`) y de ahí a `main` (PR `stg` → `main`). Vercel deploya a
    producción en cada push a `main`, así que ese último PR es el gate final.
 5. Nunca push ni merge directo a `dev`, `stg` o `main`, y nunca mergees un PR
-   salvo que el usuario lo pida explícitamente. Los commits de contenido que
-   genera Decap CMS son los únicos que llegan a `main` sin PR.
+   salvo que el usuario lo pida explícitamente.
+
+### Agentes
+
+- **Claude Code** (esta herramienta): hace el trabajo de implementación —
+  scaffolding, features, migraciones, fixes — siguiendo el flujo de ramas de
+  arriba. Corre `build` y `lint` antes de cada commit, nunca commitea en rojo.
+- **Claude Docs / otros conectores**: si se usan para documentación o
+  reportes fuera del código, no tocan este repo directamente; cualquier
+  contenido que deba vivir acá (este archivo, `README.md`, etc.) lo escribe
+  Claude Code como cualquier otro cambio, vía PR.
+
+### Proceso de PR
+
+Todo PR contra `dev` (o contra `stg`/`main` en una promoción) debe tener,
+antes de pedir merge:
+
+- [ ] `npm run build` pasa sin errores
+- [ ] `npm run lint` pasa sin errores ni warnings
+- [ ] Si el PR toca `schema.prisma`, la migración correspondiente está
+      generada y corrida (`npx prisma migrate dev --name <descripcion>`)
+- [ ] Claude Code Review (u otro review automático configurado en CI) sin
+      hallazgos bloqueantes
+- [ ] Aprobación manual de Valentina antes de mergear — Claude nunca mergea
+      sin que ella lo pida explícitamente para ese PR
+
+### Deploy
+
+| Rama | Destino |
+|---|---|
+| `main` | Producción en Vercel (`blog.luminaw.co`) |
+| `stg` | Preview de staging en Vercel, si está configurado como entorno |
+| `dev` | Preview de integración en Vercel por cada push, si está configurado |
+
+Vercel genera un preview deploy automático por PR abierto; no hace falta
+configurarlo a mano salvo que cambie la integración del repo.
 
 ## Seguridad
 
