@@ -1,6 +1,12 @@
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  // Conexión pooled (pgbouncer, puerto 6543 en Supabase): la usa la app en
+  // runtime, apta para serverless.
+  url       = env("DATABASE_URL")
+  // Conexión directa (puerto 5432): la necesitan las migraciones, pgbouncer
+  // en modo transacción no soporta los prepared statements que usa
+  // `prisma migrate`.
+  directUrl = env("DIRECT_URL")
 }
 
 generator client {
