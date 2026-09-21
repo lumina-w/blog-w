@@ -44,7 +44,8 @@ email). Resumen rápido:
 
 | Variable | Para qué |
 |---|---|
-| `DATABASE_URL` | Conexión a Postgres (Supabase) |
+| `DATABASE_URL` | Conexión pooled a Postgres (Supabase, puerto 6543) — la usa la app |
+| `DIRECT_URL` | Conexión directa (puerto 5432) — la usan las migraciones, no la app |
 | `NEXTAUTH_SECRET`, `NEXTAUTH_URL` | Firma de sesión de NextAuth |
 | `GITHUB_ID`, `GITHUB_SECRET` | OAuth app de GitHub |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth app de Google |
@@ -55,6 +56,11 @@ email). Resumen rápido:
 Para las OAuth apps: la callback URL en GitHub/Google es
 `{NEXTAUTH_URL}/api/auth/callback/github` y `/google` respectivamente (NextAuth
 la expone automático, no hace falta crear una página aparte).
+
+**Si conectás Supabase vía el marketplace nativo de Vercel**, esa integración
+arma sus propias variables (`POSTGRES_URL`, `POSTGRES_PRISMA_URL`, etc.), no
+`DATABASE_URL`/`DIRECT_URL`. Hay que agregar esas dos a mano en Vercel con los
+mismos valores (la pooled en `DATABASE_URL`, la directa en `DIRECT_URL`).
 
 ## Scripts
 
@@ -67,6 +73,10 @@ la expone automático, no hace falta crear una página aparte).
 | `npx prisma generate` | Regenera el cliente de Prisma tras tocar `schema.prisma` |
 | `npx prisma migrate dev --name <descripcion>` | Crea y aplica una migración en dev |
 | `npx prisma migrate deploy` | Aplica migraciones existentes sin crear una nueva (CI/prod) |
+
+Vercel no usa `npm run build` para este proyecto: usa `vercel-build`
+(`prisma migrate deploy && next build`), así que cada deploy aplica las
+migraciones pendientes solo. No hace falta correr nada a mano en Vercel.
 
 ## Estructura
 
@@ -151,6 +161,7 @@ Todo cambio de código pasa por PR contra `dev` (nunca push directo a `dev`,
 | Problema | Causa probable |
 |---|---|
 | `npm run dev` levanta pero `/` tira 500 | No hay `DATABASE_URL` válida en `.env.local`, o la DB no es alcanzable |
+| En Vercel, "Application error" al abrir el sitio | Faltan `DATABASE_URL`/`DIRECT_URL` con esos nombres exactos en las env vars del proyecto (la integración nativa de Supabase usa otros nombres, ver más arriba), o no corrieron las migraciones — revisar el log del deploy |
 | `OAuthAccountNotLinked` al loguear | No debería pasar: los providers tienen `allowDangerousEmailAccountLinking`. Si aparece, revisar que el email del OAuth coincida exactamente con el de la `Invitation` |
 | Cambié `schema.prisma` y no se refleja | Falta correr `npx prisma generate` (cliente) y `npx prisma migrate dev` (base de datos) |
 | `/admin/compose` redirige a `/` | El email logueado no coincide con `ADMIN_EMAIL` |
