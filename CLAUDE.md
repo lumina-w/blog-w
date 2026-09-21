@@ -44,21 +44,24 @@ commitea el CMS automáticamente.
 push a esa rama (`netlify.toml` + backend `git-gateway` de Decap apuntan a
 `main`). Todo cambio de código pasa por PR.
 
-**Claude workflow.** This repo has no `dev` or `stg` branch: `main` is the only
-long-lived branch. Claude may commit, push and open pull requests here, but only
-through this flow, with one branch and one PR per task:
+**Claude workflow.** Este repo tiene tres ramas de larga vida: `dev` (integración),
+`stg` (staging / pre-producción) y `main` (producción). Claude nunca trabaja
+directo sobre ninguna de las tres: siempre desde una rama de tarea, con un
+branch y un PR por tarea:
 
-1. `git fetch`, then create the task branch from an up-to-date `main`, named
+1. `git fetch`, luego crea la rama de tarea desde `dev` actualizado, con nombre
    `<type>/<short-kebab-description>` (types: `feature`, `fix`, `chore`,
    `refactor`, `docs`, `test`, `security`).
-2. Commit with a Conventional Commits message in English,
-   `<type>(<scope>): <imperative summary>`, always with a scope. Run the build
-   first; never commit red.
-3. Push only the task branch and open the PR with base `main`. Netlify deploys
-   on merge, so the PR is the last gate.
-4. Never push to or merge into `main`, and never merge a PR unless the user
-   says so explicitly. Content commits made by Decap CMS are the only ones that
-   land on `main` without a PR.
+2. Commit con Conventional Commits en inglés,
+   `<type>(<scope>): <imperative summary>`, siempre con scope. Corre el build
+   primero; nunca commitees en rojo.
+3. Push solo de la rama de tarea, y abre el PR con base `dev`.
+4. Una vez el trabajo en `dev` está validado, promuévelo a `stg` (PR
+   `dev` → `stg`) y de ahí a `main` (PR `stg` → `main`). Netlify deploya a
+   producción en cada push a `main`, así que ese último PR es el gate final.
+5. Nunca push ni merge directo a `dev`, `stg` o `main`, y nunca mergees un PR
+   salvo que el usuario lo pida explícitamente. Los commits de contenido que
+   genera Decap CMS son los únicos que llegan a `main` sin PR.
 
 ## Seguridad
 
