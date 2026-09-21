@@ -102,12 +102,28 @@ antes de pedir merge:
 Vercel genera un preview deploy automático por PR abierto; no hace falta
 configurarlo a mano salvo que cambie la integración del repo.
 
+**Migraciones en cada deploy.** `package.json` tiene un script
+`vercel-build` (`prisma migrate deploy && next build`) que Vercel usa
+automático en vez de `build` — no hay que configurar nada en el dashboard.
+Esto corre las migraciones pendientes contra `DIRECT_URL` antes de buildear,
+así que un deploy nunca queda con schema desactualizado. `npm run build` (el
+que corre CI) sigue sin tocar la base de datos, a propósito: no tiene
+`DATABASE_URL`/`DIRECT_URL` configurados como secret y no debería
+necesitarlos para verificar que el código compila.
+
 ## Seguridad
 
-Los secrets (`DATABASE_URL`, `NEXTAUTH_SECRET`, credenciales OAuth de GitHub/
-Google, keys de Supabase, `BREVO_API_KEY`, `ADMIN_EMAIL`) viven en `.env.local`
-(no versionado) y en las env vars de Vercel en producción. `.env.local.example`
-documenta las variables requeridas sin valores reales; que siga así.
+Los secrets (`DATABASE_URL`, `DIRECT_URL`, `NEXTAUTH_SECRET`, credenciales
+OAuth de GitHub/Google, keys de Supabase, `BREVO_API_KEY`, `ADMIN_EMAIL`)
+viven en `.env.local` (no versionado) y en las env vars de Vercel en
+producción. `.env.local.example` documenta las variables requeridas sin
+valores reales; que siga así.
+
+Si conectás Supabase desde el marketplace nativo de Vercel, la integración
+arma sus propias env vars (`POSTGRES_URL`, `POSTGRES_PRISMA_URL`, etc.) con
+nombres que Prisma no lee. Hay que agregar `DATABASE_URL` (pooled, puerto
+6543) y `DIRECT_URL` (directa, puerto 5432) a mano con esos mismos valores,
+copiados del connection string real.
 
 ## Base de datos
 
@@ -117,6 +133,11 @@ PostgreSQL vía Supabase, con Prisma como ORM. El schema vive en
 (registro de invitaciones), más `Account`/`Session`/`VerificationToken` para
 NextAuth. Tras tocar el schema corre `npx prisma generate` y
 `npx prisma migrate dev --name <descripcion>`.
+
+El datasource usa dos conexiones: `DATABASE_URL` (pooled vía pgbouncer, la
+usa la app en runtime) y `DIRECT_URL` (directa, la usan `prisma migrate` y
+`vercel-build`; pgbouncer en modo transacción no soporta los prepared
+statements que necesitan las migraciones).
 
 ## Comandos permitidos sin confirmación
 

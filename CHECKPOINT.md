@@ -28,18 +28,36 @@
 - [x] `npx tsc --noEmit` passing
 - [x] `npm run lint` passing (no errors or warnings)
 - [x] `npm run build` passing
+- [x] `vercel-build` script (`prisma migrate deploy && next build`) so every
+      Vercel deploy applies pending migrations automatically, against
+      `DIRECT_URL` (`schema.prisma` now has a `directUrl`, separate from the
+      pooled `DATABASE_URL` the app uses at runtime)
 
 ## What's Pending ⏳
 
-### Blocking for MVP deploy
-- [ ] Supabase project creation + config (live `DATABASE_URL`)
-- [ ] OAuth apps live (GitHub + Google), with production callback URLs
-- [ ] Brevo API key + verified sender domain
-- [ ] Vercel project + env vars
-- [ ] Invite generation UI/endpoint for Valentina (Phase 2 per the roadmap —
-      right now `Invitation` rows are inserted by hand)
-- [ ] Manual re-import of the 3 posts that existed as Markdown on the Astro
-      site (`welcome`, `terracore`, `forgotten-portal-pentesting-dockerlabs`)
+### Blocking for production (`blog.luminaw.co` on `main`) — Valentina's checklist
+- [ ] In Vercel project settings, add `DATABASE_URL` (pooled, port 6543) and
+      `DIRECT_URL` (direct, port 5432) with those **exact names**. If you
+      connected Supabase via Vercel's native marketplace integration, it
+      creates its own variables (`POSTGRES_URL`, `POSTGRES_PRISMA_URL`,
+      etc.) — copy those same connection strings into `DATABASE_URL` /
+      `DIRECT_URL`, Prisma doesn't read the other names.
+- [ ] Add the rest of the env vars from `.env.local.example`: `NEXTAUTH_SECRET`
+      (`openssl rand -base64 32`), `NEXTAUTH_URL` (`https://blog.luminaw.co`
+      in production), `GITHUB_ID`/`GITHUB_SECRET`, `GOOGLE_CLIENT_ID`/
+      `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAIL`, `SUPABASE_URL`/
+      `SUPABASE_ANON_KEY`/`SUPABASE_STORAGE_BUCKET`, `BREVO_API_KEY`
+- [ ] Register the OAuth apps (GitHub, Google) with the production callback
+      URLs (`{NEXTAUTH_URL}/api/auth/callback/github` and `/google`)
+- [ ] Verify a sender domain in Brevo so the notification emails actually
+      send
+- [ ] Redeploy once the env vars are set — `vercel-build` takes care of the
+      migrations, nothing to run by hand
+- [ ] Insert a real `Invitation` row (no admin UI for this yet, Phase 2) and
+      walk the invite-accept flow once in a browser
+- [ ] Re-enter the 3 posts that existed as Markdown on the Astro site
+      (`welcome`, `terracore`, `forgotten-portal-pentesting-dockerlabs`) via
+      `/admin/compose`
 
 ### Known limitations
 - No password reset (MVP: invite-only + OAuth, no password exists at all)
@@ -62,23 +80,18 @@
      `/auth/invite/[token]` (valid, expired, nonexistent)
 - ⏳ No automated test suite (unit or e2e) exists yet — not part of this MVP
 
-## Next Steps (ordered)
+## Next Steps
 
-1. Create the Supabase project, copy `DATABASE_URL`, run
-   `npx prisma migrate deploy` against it
-2. Register OAuth apps (GitHub, Google) with production + preview callback
-   URLs
-3. Deploy to Vercel, wire up env vars
-4. Insert a real `Invitation` row, walk the full accept-invite flow in a
-   browser
-5. Re-enter the 3 existing posts via `/admin/compose`
-6. Set up Brevo sender/domain, confirm the three notification emails
-   (reply, follow, favorite) actually deliver
-7. Production deploy on `main`
+`main` is already deployed on Vercel (`blog-w-olive.vercel.app` /
+`blog.luminaw.co`), but it 500s on every page that touches the database —
+see "Blocking for production" above for the exact checklist to fix that.
+Once those env vars are in and the deploy is green, redo the manual smoke
+test (home, a post, a profile, the invite flow) against the real site.
 
 ## Deployment Readiness
 
 - [x] All env vars documented (`.env.local.example`)
+- [x] Migrations apply automatically on deploy (`vercel-build`)
 - [ ] Database backup procedure defined (depends on the Supabase plan chosen)
 - [ ] Error monitoring (optional for MVP)
 - [ ] Performance baseline (Vercel Analytics)
