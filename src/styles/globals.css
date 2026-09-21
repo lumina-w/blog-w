@@ -1,0 +1,59 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-brand: #407bff;
+  --color-dark: #1b1f28;
+  --color-light: #dee9ff;
+  --color-page: #f0f4ff;
+  --color-card: #ffffff;
+  --color-text-primary: #1a1a2e;
+  --color-text-muted: #4b5563;
+
+  --font-heading: 'Poppins', sans-serif;
+  --font-body: 'Raleway', sans-serif;
+}
+
+:root {
+  --accent-link: #1e90ff;
+  --accent-hover: #1a7fe0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-page);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex cursor-pointer items-center gap-2 rounded-md px-[14px] py-[12px] text-sm font-semibold tracking-wide text-white uppercase transition-all duration-300;
+    background-color: var(--accent-link);
+  }
+  .btn-primary:hover {
+    background-color: var(--accent-hover);
+    transform: translateX(4px);
+  }
+  .btn-ghost {
+    @apply inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--accent-link)] px-5 py-2.5 text-sm font-semibold tracking-wide text-[var(--accent-link)] uppercase transition-all duration-300 hover:bg-[var(--accent-link)] hover:text-white;
+  }
+  .nav-link {
+    @apply text-sm font-semibold tracking-wide text-[var(--color-text-muted)] uppercase transition-colors duration-200 hover:text-[var(--accent-link)];
+  }
+  .link {
+    @apply inline-block cursor-pointer text-sm font-semibold tracking-wide text-[var(--accent-link)] uppercase transition-all duration-300 hover:text-[var(--accent-hover)];
+  }
+  .link:hover {
+    transform: translateX(4px);
+  }
+}

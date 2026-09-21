@@ -1,7 +1,10 @@
-dist/
-.output/
+# next.js
+.next/
+out/
+build/
 
-.astro/
+# prisma
+/prisma/dev.db
 
 node_modules/
 
@@ -13,9 +16,12 @@ pnpm-debug.log*
 
 .env
 .env.*
-!.env.example
+!.env.local.example
 *.local
 
 .DS_Store
 Thumbs.db
 .cache/
+
+*.tsbuildinfo
+next-env.d.ts
