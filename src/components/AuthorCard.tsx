@@ -30,7 +30,7 @@ export function AuthorCard({
 
   return (
     <div className="flex items-center justify-between gap-4 rounded-2xl border border-light bg-card p-5">
-      <Link href={`/profile/${author.id}`} className="flex items-center gap-3">
+      <Link href={`/profile/${author.username}`} className="flex items-center gap-3">
         {author.avatar && (
           <Image
             src={author.avatar}

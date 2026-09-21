@@ -76,9 +76,11 @@ documenta las variables requeridas sin valores reales; que siga así.
 ## Base de datos
 
 PostgreSQL vía Supabase, con Prisma como ORM. El schema vive en
-`prisma/schema.prisma`: `User`, `Post`, `Comment` (threaded vía `parentId`),
-`Favorite`, `Follow`, `Notification`, más `Account`/`Session`/`VerificationToken`
-para NextAuth. Tras tocar el schema corre `npx prisma generate`.
+`prisma/schema.prisma`: `User` (con `username` único), `Post`, `Comment`
+(threaded vía `parentId`), `Favorite`, `Follow`, `Notification`, `Invitation`
+(registro de invitaciones), más `Account`/`Session`/`VerificationToken` para
+NextAuth. Tras tocar el schema corre `npx prisma generate` y
+`npx prisma migrate dev --name <descripcion>`.
 
 ## Comandos permitidos sin confirmación
 
@@ -93,7 +95,7 @@ de solo lectura (`git status`, `git log`, `git diff`, `ls`, `find`, `grep`,
 | Framework | Next.js 15 (App Router), TypeScript |
 | Estilos | Tailwind CSS 4 |
 | Base de datos | PostgreSQL (Supabase) vía Prisma ORM |
-| Auth | NextAuth.js: GitHub, Google, y credenciales (cuentas de invitación) |
+| Auth | NextAuth.js: GitHub, Google (sin password; alta por invitación) |
 | Storage | Supabase Storage (imágenes) |
 | Email transaccional | Brevo |
 | Deploy | Vercel |
@@ -101,16 +103,25 @@ de solo lectura (`git status`, `git log`, `git diff`, `ls`, `find`, `grep`,
 ## Arquitectura
 
 **App Router en `src/app/`.** `page.tsx` (home), `posts/[slug]/page.tsx`
-(artículo), `profile/[username]/page.tsx` (perfil), `admin/compose/page.tsx`
-(editor, solo `ADMIN_EMAIL`), `auth/signin/page.tsx` (login). Las API routes
-viven en `src/app/api/*/route.ts`: `posts`, `posts/[id]`, `comments`,
-`favorites`, `follow/[userId]`, y `auth/[...nextauth]`.
+(artículo), `profile/[username]/page.tsx` (perfil, por `username` no por
+`id`), `admin/compose/page.tsx` (editor, solo `ADMIN_EMAIL`),
+`auth/signin/page.tsx` (login OAuth), `auth/invite/[token]/page.tsx`
+(aceptar invitación). Las API routes viven en `src/app/api/*/route.ts`:
+`posts`, `posts/[id]`, `comments`, `favorites`, `follow/[userId]`, y
+`auth/[...nextauth]`.
 
-**Auth.** `src/lib/auth.ts` configura NextAuth con `PrismaAdapter`, sesión JWT,
-y tres providers: GitHub, Google, y `CredentialsProvider` (email + password
-hasheado con bcrypt) para cuentas de invitación creadas manualmente. Solo el
-usuario cuyo email coincide con `ADMIN_EMAIL` puede publicar posts desde
-`/admin/compose`.
+**Auth.** No hay password. `src/lib/auth.ts` configura NextAuth con
+`PrismaAdapter`, sesión JWT, y dos providers OAuth: GitHub y Google, con
+`allowDangerousEmailAccountLinking` porque el `User` se crea antes del primer
+login (ver invitación). Alta de cuentas: Valentina inserta una fila en
+`Invitation` (generarla desde un panel admin es Phase 2, por ahora a mano);
+la persona invitada entra a `/auth/invite/[token]`, define `name` y
+`username`, y el server action en `actions.ts` de esa ruta crea el `User`,
+marca la invitación usada, y mintea la cookie de sesión de NextAuth a mano
+(`next-auth/jwt`'s `encode`) porque no hay provider de credenciales para
+loguearla. Un login posterior por GitHub/Google con el mismo email se
+vincula a esa cuenta ya creada. Solo el usuario cuyo email coincide con
+`ADMIN_EMAIL` puede publicar posts desde `/admin/compose`.
 
 **Componentes.** `Navbar` y `AuthorCard` son client components (usan
 `useSession`); el resto de páginas son server components que consultan Prisma

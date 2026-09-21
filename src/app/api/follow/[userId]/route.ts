@@ -26,7 +26,7 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
   await sendFollowNotification({
     to: following.email,
     followerName: session.user.name ?? 'Alguien',
-    followerUsername: session.user.id,
+    followerUsername: session.user.username,
   });
 
   return NextResponse.json(follow, { status: 201 });

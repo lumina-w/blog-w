@@ -32,7 +32,7 @@ export function Navbar() {
         <div className="flex items-center gap-4">
           {status === 'authenticated' && session?.user ? (
             <div className="flex items-center gap-3">
-              <Link href={`/profile/${session.user.id}`} className="flex items-center gap-2">
+              <Link href={`/profile/${session.user.username}`} className="flex items-center gap-2">
                 {session.user.image && (
                   <Image
                     src={session.user.image}

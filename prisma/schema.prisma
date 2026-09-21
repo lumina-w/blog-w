@@ -10,12 +10,19 @@ generator client {
 model User {
   id            String         @id @default(cuid())
   email         String         @unique
+  username      String         @unique
   name          String
   avatar        String?
   bio           String?
   links         Json? // {twitter, github, website}
-  password      String? // hash, solo para cuentas de invitación (login manual por email)
   emailVerified DateTime?
+
+  // Auth por invitación (MVP, sin password): token temporal para aceptar
+  // la cuenta en /auth/invite/[token]. Login real es GitHub/Google OAuth,
+  // vinculado por email al aceptar la invitación.
+  inviteToken   String?   @unique
+  inviteExpires DateTime?
+
   accounts      Account[]
   sessions      Session[]
   posts         Post[]
@@ -26,6 +33,21 @@ model User {
   notifications Notification[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
+}
+
+// Registro de invitaciones creadas por Valentina. La generación/listado de
+// invitaciones (panel admin) queda para Phase 2; por ahora se insertan a
+// mano. El token vive acá (no solo en User.inviteToken) para poder invitar
+// un email antes de que exista el User, y para llevar el historial de uso.
+model Invitation {
+  id        String    @id @default(cuid())
+  email     String    @unique
+  token     String    @unique
+  used      Boolean   @default(false)
+  userId    String? // se completa cuando se acepta la invitación
+  createdBy String // id del usuario que la generó (Valentina)
+  createdAt DateTime  @default(now())
+  expiresAt DateTime // +7 días por defecto
 }
 
 model Post {
