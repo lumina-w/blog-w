@@ -1,5 +1,2 @@
-dist/
-.output/
-.astro/
+.next/
 node_modules/
-public/admin/
