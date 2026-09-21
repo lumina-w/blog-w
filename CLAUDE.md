@@ -5,24 +5,30 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Qué es
 
 Blog oficial de Lúmina W (studio de software en Medellín), en `blog.luminaw.co`.
-Sitio estático de Astro, contenido en Markdown, editado por no técnicos vía Decap
-CMS. Publica sobre desarrollo de software, SaaS, seguridad y casos de estudio.
+Blog técnico curado con comunidad: posts, comentarios threaded, perfiles, follow
+y favoritos. Contenido persistido en Postgres (Supabase), no en Markdown.
+
+**Migración en curso.** Este repo se está migrando de Astro + Decap CMS +
+Netlify a Next.js 15 + Prisma + Supabase + NextAuth + Vercel. Mientras dure la
+migración puede haber referencias sueltas al stack anterior; si encuentras una
+inconsistencia entre este archivo y el código, señálala en vez de asumir.
 
 ## Comandos
 
 | Comando | Acción |
 |---|---|
-| `npm run dev` | Servidor de desarrollo en `localhost:4321` |
-| `npm run build` | Genera el sitio estático en `dist/` |
-| `npm run preview` | Vista previa del build local |
-| `npx prettier --write .` | Formatea (requiere `prettier-plugin-astro`) |
+| `npm run dev` | Servidor de desarrollo en `localhost:3000` |
+| `npm run build` | Build de producción |
+| `npm run start` | Sirve el build de producción |
+| `npm run lint` | ESLint |
+| `npx prisma generate` | Regenera el cliente de Prisma tras tocar `schema.prisma` |
+| `npx prisma migrate dev` | Aplica el schema a la base de datos local |
 
-No hay suite de tests ni linter configurados. `npm run build` es la única
-verificación real que existe: falla si el frontmatter de un post no cumple el
-esquema de la colección, así que córrelo siempre antes de dar por buena una tarea.
-Una tarea se considera terminada cuando `npm run build` pasa sin errores.
+No hay suite de tests configurada. `npm run build` y `npm run lint` son la
+verificación real: córrelas siempre antes de dar por buena una tarea. Una tarea
+se considera terminada cuando ambas pasan sin errores.
 
-Node 20+ (fijado también en `netlify.toml`).
+Node 20+.
 
 ## Git
 
@@ -65,95 +71,88 @@ branch y un PR por tarea:
 
 ## Seguridad
 
-No hay secrets en este repo: la autenticación de Decap CMS (Netlify Identity +
-token de `git-gateway`) vive en el dashboard de Netlify, no en el código. No hay
-`.env` ni variables sensibles versionadas; que siga así.
+Los secrets (`DATABASE_URL`, `NEXTAUTH_SECRET`, credenciales OAuth de GitHub/
+Google, keys de Supabase, `BREVO_API_KEY`, `ADMIN_EMAIL`) viven en `.env.local`
+(no versionado) y en las env vars de Vercel en producción. `.env.local.example`
+documenta las variables requeridas sin valores reales; que siga así.
 
 ## Base de datos
 
-No aplica. Sitio estático sin base de datos; el contenido vive como Markdown en
-`src/content/post/`.
+PostgreSQL vía Supabase, con Prisma como ORM. El schema vive en
+`prisma/schema.prisma`: `User`, `Post`, `Comment` (threaded vía `parentId`),
+`Favorite`, `Follow`, `Notification`, más `Account`/`Session`/`VerificationToken`
+para NextAuth. Tras tocar el schema corre `npx prisma generate`.
 
 ## Comandos permitidos sin confirmación
 
-Los de la tabla de arriba (`dev`, `build`, `preview`, `prettier --write`) y
-comandos de solo lectura (`git status`, `git log`, `git diff`, `ls`, `find`,
-`grep`, `cat`).
+Los de la tabla de arriba (`dev`, `build`, `lint`, `prisma generate`) y comandos
+de solo lectura (`git status`, `git log`, `git diff`, `ls`, `find`, `grep`,
+`cat`).
 
 ## Stack
 
 | Capa | Tecnología |
 |---|---|
-| Framework | Astro 7 (output estático) |
-| Estilos | Tailwind CSS 4, vía plugin de Vite (no vía integración de Astro) |
-| Islas | React 19, solo donde hace falta interactividad |
-| Contenido | Content collections de Astro con loader `glob` |
-| CMS | Decap CMS con backend `git-gateway` y Netlify Identity |
-| Deploy | Netlify (`netlify.toml`, publish `dist/`) |
+| Framework | Next.js 15 (App Router), TypeScript |
+| Estilos | Tailwind CSS 4 |
+| Base de datos | PostgreSQL (Supabase) vía Prisma ORM |
+| Auth | NextAuth.js: GitHub, Google, y credenciales (cuentas de invitación) |
+| Storage | Supabase Storage (imágenes) |
+| Email transaccional | Brevo |
+| Deploy | Vercel |
 
 ## Arquitectura
 
-El sitio tiene dos páginas reales: `index.astro` lista los posts y `[slug].astro`
-los renderiza. Todo lo demás es contenido.
+**App Router en `src/app/`.** `page.tsx` (home), `posts/[slug]/page.tsx`
+(artículo), `profile/[username]/page.tsx` (perfil), `admin/compose/page.tsx`
+(editor, solo `ADMIN_EMAIL`), `auth/signin/page.tsx` (login). Las API routes
+viven en `src/app/api/*/route.ts`: `posts`, `posts/[id]`, `comments`,
+`favorites`, `follow/[userId]`, y `auth/[...nextauth]`.
 
-**El esquema de contenido es el contrato.** `src/content.config.ts` define la
-colección `post` con Zod: `title`, `date`, `description` (máx. 200), `category`
-(enum cerrado), `readTime`, y `cover` y `featured` opcionales. Si cambias este
-esquema tienes que cambiar en el mismo commit `public/admin/config.yml`, que es la
-versión del mismo contrato que ve el CMS. Desincronizarlos rompe la edición desde
-`/admin` sin que el build se queje.
+**Auth.** `src/lib/auth.ts` configura NextAuth con `PrismaAdapter`, sesión JWT,
+y tres providers: GitHub, Google, y `CredentialsProvider` (email + password
+hasheado con bcrypt) para cuentas de invitación creadas manualmente. Solo el
+usuario cuyo email coincide con `ADMIN_EMAIL` puede publicar posts desde
+`/admin/compose`.
 
-Las categorías son un enum en los dos sitios. Añadir una implica tocar ambos.
+**Componentes.** `Navbar` y `AuthorCard` son client components (usan
+`useSession`); el resto de páginas son server components que consultan Prisma
+directo (`src/lib/db.ts`).
 
-**Orden de los posts:** `index.astro` ordena primero los `featured` y luego por
-fecha descendente. No es el orden natural de `getCollection`.
+**Alias `@/`** apunta a `src/` (`tsconfig.json`). Úsalo en imports en vez de
+rutas relativas.
 
-**Layouts.** `Layout.astro` es el envoltorio base y concentra todo el SEO: title
-canónico, Open Graph, keywords y JSON-LD de Organization. Recibe los metadatos por
-props, así que una página nueva sin pasarlos hereda los genéricos.
-`PostLayout.astro` lo envuelve para los artículos.
-
-**Alias `@/`** apunta a `src/` (`tsconfig.json`). Úsalo en imports en vez de rutas
-relativas, que es lo que hace el resto del código.
-
-**Tema.** Los tokens de diseño (colores, tipografías, radios, espaciado) viven en
-el bloque `@theme` de `src/styles/global.css`, que es como Tailwind 4 define el
-tema. No hay `tailwind.config` con la paleta: si necesitas un color o una fuente,
-mira o añade ahí. Tipografías: Cabinet Grotesk para títulos, Switzer para cuerpo.
+**Tema.** Los tokens de diseño (colores, tipografías) viven en el bloque
+`@theme` de `src/styles/globals.css`, heredados 1:1 del sitio anterior en Astro:
+azul `#407bff`, navy `#1b1f28`, light blue `#dee9ff`. Tipografías: Poppins
+(headings), Raleway (body), cargadas con `next/font/google` en
+`src/app/layout.tsx`. No hay `tailwind.config.ts` con la paleta: si necesitas un
+color o una fuente, mira o añade en `globals.css`.
 
 ## Contenido
 
-Los artículos son Markdown en `src/content/post/`. El nombre del archivo es el
-slug de la URL.
+Los posts se crean y editan desde `/admin/compose`, no como archivos. Categorías
+válidas (`src/types/index.ts`, `POST_CATEGORIES`): `desarrollo`, `saas`,
+`seguridad`, `agroindustria`, `casos-estudio`, `opinion`. Estado: `draft` o
+`published`; solo se listan los `published`, ordenados por `publishedAt`
+descendente. El slug se genera automático desde el título (`slugify` en
+`src/lib/utils.ts`, normaliza acentos). El read time se calcula on the fly desde
+el body (`calculateReadTime`, mínimo 3 min), no se persiste.
 
-```yaml
----
-title: 'Título del artículo'
-date: 2026-04-12
-description: 'Descripción breve para SEO (máx. 160 caracteres recomendado)'
-category: 'Desarrollo de software'
-cover: /images/banner.png
-readTime: '5 min'
-featured: false
----
-```
+Los tres posts que existían como Markdown en el sitio Astro (`welcome`,
+`terracore`, `forgotten-portal-pentesting-dockerlabs`) no se migraron
+automáticamente a la base de datos; hay que reingresarlos manualmente vía el
+editor una vez haya un proyecto de Supabase conectado.
 
-Categorías válidas: `Bienvenida`, `Desarrollo de software`, `SaaS y producto`,
-`Seguridad`, `Casos de estudio`.
-
-Las imágenes que sube el CMS van a `public/images/blog/`. Las que se referencian a
-mano suelen estar en `public/images/`.
+Las imágenes de posts se suben a Supabase Storage; las de marca (logo, iconos)
+siguen en `public/`.
 
 ## Restricciones
 
-- No cambies el esquema de `content.config.ts` sin actualizar
-  `public/admin/config.yml` en el mismo commit.
-- No metas la paleta ni las fuentes en `tailwind.config.mjs`: el tema vive en
-  `@theme` dentro de `global.css`.
-- No conviertas componentes `.astro` a React sin necesidad real de interactividad.
-  React aquí son islas puntuales, no el modo por defecto.
+- No metas la paleta ni las fuentes en `tailwind.config.ts`: el tema vive en
+  `@theme` dentro de `globals.css`.
 - El copy del sitio va en español.
-- No hagas push ni merge directo a `main` (ver sección Git): dispara deploy a
-  producción.
+- No hagas push ni merge directo a `main`, `stg` ni `dev` (ver sección Git):
+  `main` dispara deploy a producción.
 - No corras comandos destructivos (`rm -rf`, `git reset --hard`, `git push
   --force`) sin confirmación explícita.

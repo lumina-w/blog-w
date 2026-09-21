@@ -1,6 +1,6 @@
 # Lumina Blog
 
-Blog oficial de [Lúmina W](https://luminaw.co) — studio de software en Medellín, Colombia. Publicamos sobre desarrollo de software, SaaS, seguridad y casos de estudio.
+Blog oficial de [Lúmina W](https://luminaw.co) — studio de software en Medellín, Colombia. Blog técnico curado con comunidad: posts, comentarios, perfiles, follow y favoritos.
 
 **URL:** [blog.luminaw.co](https://blog.luminaw.co)
 
@@ -8,76 +8,61 @@ Blog oficial de [Lúmina W](https://luminaw.co) — studio de software en Medell
 
 | Herramienta | Versión |
 |---|---|
-| [Astro](https://astro.build) | 5.x |
+| [Next.js](https://nextjs.org) (App Router) | 15.x |
 | [Tailwind CSS](https://tailwindcss.com) | 4.x |
 | [React](https://react.dev) | 19.x |
-| [Decap CMS](https://decapcms.org) | — |
+| [Prisma](https://www.prisma.io) + PostgreSQL (Supabase) | 6.x |
+| [NextAuth.js](https://next-auth.js.org) | 4.x |
 
 ## Requisitos
 
 - Node.js 20+
 - npm
+- Una base de datos PostgreSQL (Supabase) para `DATABASE_URL`
 
 ## Primeros pasos
 
 ```bash
+cp .env.local.example .env.local   # completar con las credenciales reales
 npm install
+npx prisma generate
 npm run dev
 ```
 
 | Comando | Acción |
 |---|---|
-| `npm run dev` | Inicia el servidor de desarrollo en `localhost:4321` |
-| `npm run build` | Genera el sitio estático en `dist/` |
-| `npm run preview` | Vista previa del build local |
+| `npm run dev` | Inicia el servidor de desarrollo en `localhost:3000` |
+| `npm run build` | Build de producción |
+| `npm run start` | Sirve el build de producción |
+| `npx prisma migrate dev` | Aplica el schema a la base de datos |
 
 ## Estructura
 
 ```
 src/
-├── components/ui/   # Button, Footer, Link, Loader, Navbar, PostCard
-├── content/post/    # Artículos en Markdown
-├── layouts/         # Layout.astro, PostLayout.astro
-├── pages/           # index.astro, [slug].astro
-├── scripts/         # cursor.ts, loader.ts
-└── styles/          # global.css
+├── app/              # Rutas (App Router): páginas + API routes
+├── components/       # Navbar, Footer, PostCard, AuthorCard, CommentThread, ComposeForm
+├── lib/              # auth.ts, db.ts, supabase.ts, brevo.ts, utils.ts
+├── styles/           # globals.css (tokens de diseño en @theme)
+└── types/            # tipos compartidos
+
+prisma/
+└── schema.prisma     # User, Post, Comment, Favorite, Follow, Notification, Account, Session
 
 public/
-├── admin/           # Decap CMS (index.html + config.yml)
-├── brand/           # Logo y favicon
-├── icons/ui/        # SVG de redes sociales
-└── images/          # Imágenes de posts y perfil
+├── brand/            # Logo y favicon
+├── icons/ui/         # SVG de redes sociales
+└── images/           # Imágenes de posts y perfil (contenido histórico del sitio en Astro)
 ```
 
-## Gestión de contenido
+## Auth
 
-El blog usa [Decap CMS](https://decapcms.org) con autenticación por Netlify Identity.
-
-Accede al panel en `/admin` una vez desplegado en Netlify.
-
-Los artículos se crean en `src/content/post/` como archivos Markdown con el siguiente frontmatter:
-
-```yaml
----
-title: 'Título del artículo'
-date: 2026-04-12
-description: 'Descripción breve para SEO (máx. 160 caracteres)'
-category: 'Desarrollo de software'
-cover: /images/banner.png
-readTime: '5 min'
----
-```
-
-Categorías disponibles: `Bienvenida`, `Desarrollo de software`, `SaaS y producto`, `Seguridad`, `Casos de estudio`.
+NextAuth con tres formas de entrar: GitHub, Google, y cuentas de invitación (email +
+contraseña, creadas manualmente por Valentina). Solo el email en `ADMIN_EMAIL` puede
+acceder a `/admin/compose`.
 
 ## Despliegue
 
-El sitio está configurado para Netlify con Decap CMS. Conecta el repositorio en Netlify y activa Netlify Identity para habilitar el CMS.
-
-## Formateo de código
-
-```bash
-npx prettier --write .
-```
-
-Configuración en [.prettierrc](.prettierrc). Requiere `prettier-plugin-astro` para formatear archivos `.astro`.
+Pensado para [Vercel](https://vercel.com), con la base de datos en
+[Supabase](https://supabase.com) (Postgres + Storage para imágenes) y correo
+transaccional vía [Brevo](https://www.brevo.com).
