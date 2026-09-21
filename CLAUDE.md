@@ -5,32 +5,38 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Qué es
 
 Blog oficial de Lúmina W (studio de software en Medellín), en `blog.luminaw.co`.
-Sitio estático de Astro, contenido en Markdown, editado por no técnicos vía Decap
-CMS. Publica sobre desarrollo de software, SaaS, seguridad y casos de estudio.
+Blog técnico curado con comunidad: posts, comentarios threaded, perfiles, follow
+y favoritos. Contenido persistido en Postgres (Supabase), no en Markdown.
+
+**Migración en curso.** Este repo se está migrando de Astro + Decap CMS +
+Netlify a Next.js 15 + Prisma + Supabase + NextAuth + Vercel. Mientras dure la
+migración puede haber referencias sueltas al stack anterior; si encuentras una
+inconsistencia entre este archivo y el código, señálala en vez de asumir.
 
 ## Comandos
 
 | Comando | Acción |
 |---|---|
-| `npm run dev` | Servidor de desarrollo en `localhost:4321` |
-| `npm run build` | Genera el sitio estático en `dist/` |
-| `npm run preview` | Vista previa del build local |
-| `npx prettier --write .` | Formatea (requiere `prettier-plugin-astro`) |
+| `npm run dev` | Servidor de desarrollo en `localhost:3000` |
+| `npm run build` | Build de producción |
+| `npm run start` | Sirve el build de producción |
+| `npm run lint` | ESLint |
+| `npx prisma generate` | Regenera el cliente de Prisma tras tocar `schema.prisma` |
+| `npx prisma migrate dev` | Aplica el schema a la base de datos local |
 
-No hay suite de tests ni linter configurados. `npm run build` es la única
-verificación real que existe: falla si el frontmatter de un post no cumple el
-esquema de la colección, así que córrelo siempre antes de dar por buena una tarea.
-Una tarea se considera terminada cuando `npm run build` pasa sin errores.
+No hay suite de tests configurada. `npm run build` y `npm run lint` son la
+verificación real: córrelas siempre antes de dar por buena una tarea. Una tarea
+se considera terminada cuando ambas pasan sin errores.
 
-Node 20+ (fijado también en `netlify.toml`).
+Node 20+.
 
 ## Git
 
 **Branches:** `<type>/<short-kebab-description>`. Allowed types: `feature`,
 `fix`, `chore`, `refactor`, `docs`, `test`, `security`, e.g.
-`docs/add-claude-md`. Los commits `[ADDING] --slug` / `[UPDATING]
---slug` que aparecen en el log los genera Decap CMS (`git-gateway`) cuando alguien
-publica contenido desde `/admin`; no es un patrón a imitar a mano.
+`docs/add-claude-md`. Los commits `[ADDING] --slug` / `[UPDATING] --slug` que
+aparecen en el log viejo los generaba Decap CMS (`git-gateway`) en el sitio
+Astro; ya no aplica desde la migración a Next.js, no es un patrón a imitar.
 
 **Commits:** Conventional Commits in English for code changes,
 `<type>(<scope>): <imperative summary>`, with a mandatory scope, lowercase after
@@ -40,117 +46,157 @@ Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
 `docs`, `config`, `tests`, `security`, `deps`, `core`. El contenido del blog lo
 commitea el CMS automáticamente.
 
-**Nunca hagas push directo a `main`.** Netlify hace deploy a producción en cada
-push a esa rama (`netlify.toml` + backend `git-gateway` de Decap apuntan a
-`main`). Todo cambio de código pasa por PR.
+**Nunca hagas push directo a `main`.** Vercel hace deploy a producción en cada
+push a esa rama. Todo cambio de código pasa por PR.
 
-**Claude workflow.** This repo has no `dev` or `stg` branch: `main` is the only
-long-lived branch. Claude may commit, push and open pull requests here, but only
-through this flow, with one branch and one PR per task:
+**Claude workflow.** Este repo tiene tres ramas de larga vida: `dev` (integración),
+`stg` (staging / pre-producción) y `main` (producción). Claude nunca trabaja
+directo sobre ninguna de las tres: siempre desde una rama de tarea, con un
+branch y un PR por tarea:
 
-1. `git fetch`, then create the task branch from an up-to-date `main`, named
+1. `git fetch`, luego crea la rama de tarea desde `dev` actualizado, con nombre
    `<type>/<short-kebab-description>` (types: `feature`, `fix`, `chore`,
    `refactor`, `docs`, `test`, `security`).
-2. Commit with a Conventional Commits message in English,
-   `<type>(<scope>): <imperative summary>`, always with a scope. Run the build
-   first; never commit red.
-3. Push only the task branch and open the PR with base `main`. Netlify deploys
-   on merge, so the PR is the last gate.
-4. Never push to or merge into `main`, and never merge a PR unless the user
-   says so explicitly. Content commits made by Decap CMS are the only ones that
-   land on `main` without a PR.
+2. Commit con Conventional Commits en inglés,
+   `<type>(<scope>): <imperative summary>`, siempre con scope. Corre el build
+   primero; nunca commitees en rojo.
+3. Push solo de la rama de tarea, y abre el PR con base `dev`.
+4. Una vez el trabajo en `dev` está validado, promuévelo a `stg` (PR
+   `dev` → `stg`) y de ahí a `main` (PR `stg` → `main`). Vercel deploya a
+   producción en cada push a `main`, así que ese último PR es el gate final.
+5. Nunca push ni merge directo a `dev`, `stg` o `main`, y nunca mergees un PR
+   salvo que el usuario lo pida explícitamente.
+
+### Agentes
+
+- **Claude Code** (esta herramienta): hace el trabajo de implementación —
+  scaffolding, features, migraciones, fixes — siguiendo el flujo de ramas de
+  arriba. Corre `build` y `lint` antes de cada commit, nunca commitea en rojo.
+- **Claude Docs / otros conectores**: si se usan para documentación o
+  reportes fuera del código, no tocan este repo directamente; cualquier
+  contenido que deba vivir acá (este archivo, `README.md`, etc.) lo escribe
+  Claude Code como cualquier otro cambio, vía PR.
+
+### Proceso de PR
+
+Todo PR contra `dev` (o contra `stg`/`main` en una promoción) debe tener,
+antes de pedir merge:
+
+- [ ] `npm run build` pasa sin errores
+- [ ] `npm run lint` pasa sin errores ni warnings
+- [ ] Si el PR toca `schema.prisma`, la migración correspondiente está
+      generada y corrida (`npx prisma migrate dev --name <descripcion>`)
+- [ ] Claude Code Review (u otro review automático configurado en CI) sin
+      hallazgos bloqueantes
+- [ ] Aprobación manual de Valentina antes de mergear — Claude nunca mergea
+      sin que ella lo pida explícitamente para ese PR
+
+### Deploy
+
+| Rama | Destino |
+|---|---|
+| `main` | Producción en Vercel (`blog.luminaw.co`) |
+| `stg` | Preview de staging en Vercel, si está configurado como entorno |
+| `dev` | Preview de integración en Vercel por cada push, si está configurado |
+
+Vercel genera un preview deploy automático por PR abierto; no hace falta
+configurarlo a mano salvo que cambie la integración del repo.
 
 ## Seguridad
 
-No hay secrets en este repo: la autenticación de Decap CMS (Netlify Identity +
-token de `git-gateway`) vive en el dashboard de Netlify, no en el código. No hay
-`.env` ni variables sensibles versionadas; que siga así.
+Los secrets (`DATABASE_URL`, `NEXTAUTH_SECRET`, credenciales OAuth de GitHub/
+Google, keys de Supabase, `BREVO_API_KEY`, `ADMIN_EMAIL`) viven en `.env.local`
+(no versionado) y en las env vars de Vercel en producción. `.env.local.example`
+documenta las variables requeridas sin valores reales; que siga así.
 
 ## Base de datos
 
-No aplica. Sitio estático sin base de datos; el contenido vive como Markdown en
-`src/content/post/`.
+PostgreSQL vía Supabase, con Prisma como ORM. El schema vive en
+`prisma/schema.prisma`: `User` (con `username` único), `Post`, `Comment`
+(threaded vía `parentId`), `Favorite`, `Follow`, `Notification`, `Invitation`
+(registro de invitaciones), más `Account`/`Session`/`VerificationToken` para
+NextAuth. Tras tocar el schema corre `npx prisma generate` y
+`npx prisma migrate dev --name <descripcion>`.
 
 ## Comandos permitidos sin confirmación
 
-Los de la tabla de arriba (`dev`, `build`, `preview`, `prettier --write`) y
-comandos de solo lectura (`git status`, `git log`, `git diff`, `ls`, `find`,
-`grep`, `cat`).
+Los de la tabla de arriba (`dev`, `build`, `lint`, `prisma generate`) y comandos
+de solo lectura (`git status`, `git log`, `git diff`, `ls`, `find`, `grep`,
+`cat`).
 
 ## Stack
 
 | Capa | Tecnología |
 |---|---|
-| Framework | Astro 7 (output estático) |
-| Estilos | Tailwind CSS 4, vía plugin de Vite (no vía integración de Astro) |
-| Islas | React 19, solo donde hace falta interactividad |
-| Contenido | Content collections de Astro con loader `glob` |
-| CMS | Decap CMS con backend `git-gateway` y Netlify Identity |
-| Deploy | Netlify (`netlify.toml`, publish `dist/`) |
+| Framework | Next.js 15 (App Router), TypeScript |
+| Estilos | Tailwind CSS 4 |
+| Base de datos | PostgreSQL (Supabase) vía Prisma ORM |
+| Auth | NextAuth.js: GitHub, Google (sin password; alta por invitación) |
+| Storage | Supabase Storage (imágenes) |
+| Email transaccional | Brevo |
+| Deploy | Vercel |
 
 ## Arquitectura
 
-El sitio tiene dos páginas reales: `index.astro` lista los posts y `[slug].astro`
-los renderiza. Todo lo demás es contenido.
+**App Router en `src/app/`.** `page.tsx` (home), `posts/[slug]/page.tsx`
+(artículo), `profile/[username]/page.tsx` (perfil, por `username` no por
+`id`), `admin/compose/page.tsx` (editor, solo `ADMIN_EMAIL`),
+`auth/signin/page.tsx` (login OAuth), `auth/invite/[token]/page.tsx`
+(aceptar invitación). Las API routes viven en `src/app/api/*/route.ts`:
+`posts`, `posts/[id]`, `comments`, `favorites`, `follow/[userId]`, y
+`auth/[...nextauth]`.
 
-**El esquema de contenido es el contrato.** `src/content.config.ts` define la
-colección `post` con Zod: `title`, `date`, `description` (máx. 200), `category`
-(enum cerrado), `readTime`, y `cover` y `featured` opcionales. Si cambias este
-esquema tienes que cambiar en el mismo commit `public/admin/config.yml`, que es la
-versión del mismo contrato que ve el CMS. Desincronizarlos rompe la edición desde
-`/admin` sin que el build se queje.
+**Auth.** No hay password. `src/lib/auth.ts` configura NextAuth con
+`PrismaAdapter`, sesión JWT, y dos providers OAuth: GitHub y Google, con
+`allowDangerousEmailAccountLinking` porque el `User` se crea antes del primer
+login (ver invitación). Alta de cuentas: Valentina inserta una fila en
+`Invitation` (generarla desde un panel admin es Phase 2, por ahora a mano);
+la persona invitada entra a `/auth/invite/[token]`, define `name` y
+`username`, y el server action en `actions.ts` de esa ruta crea el `User`,
+marca la invitación usada, y mintea la cookie de sesión de NextAuth a mano
+(`next-auth/jwt`'s `encode`) porque no hay provider de credenciales para
+loguearla. Un login posterior por GitHub/Google con el mismo email se
+vincula a esa cuenta ya creada. Solo el usuario cuyo email coincide con
+`ADMIN_EMAIL` puede publicar posts desde `/admin/compose`.
 
-Las categorías son un enum en los dos sitios. Añadir una implica tocar ambos.
+**Componentes.** `Navbar` y `AuthorCard` son client components (usan
+`useSession`); el resto de páginas son server components que consultan Prisma
+directo (`src/lib/db.ts`).
 
-**Orden de los posts:** `index.astro` ordena primero los `featured` y luego por
-fecha descendente. No es el orden natural de `getCollection`.
+**Alias `@/`** apunta a `src/` (`tsconfig.json`). Úsalo en imports en vez de
+rutas relativas.
 
-**Layouts.** `Layout.astro` es el envoltorio base y concentra todo el SEO: title
-canónico, Open Graph, keywords y JSON-LD de Organization. Recibe los metadatos por
-props, así que una página nueva sin pasarlos hereda los genéricos.
-`PostLayout.astro` lo envuelve para los artículos.
-
-**Alias `@/`** apunta a `src/` (`tsconfig.json`). Úsalo en imports en vez de rutas
-relativas, que es lo que hace el resto del código.
-
-**Tema.** Los tokens de diseño (colores, tipografías, radios, espaciado) viven en
-el bloque `@theme` de `src/styles/global.css`, que es como Tailwind 4 define el
-tema. No hay `tailwind.config` con la paleta: si necesitas un color o una fuente,
-mira o añade ahí. Tipografías: Cabinet Grotesk para títulos, Switzer para cuerpo.
+**Tema.** Los tokens de diseño (colores, tipografías) viven en el bloque
+`@theme` de `src/styles/globals.css`, heredados 1:1 del sitio anterior en Astro:
+azul `#407bff`, navy `#1b1f28`, light blue `#dee9ff`. Tipografías: Poppins
+(headings), Raleway (body), cargadas con `next/font/google` en
+`src/app/layout.tsx`. No hay `tailwind.config.ts` con la paleta: si necesitas un
+color o una fuente, mira o añade en `globals.css`.
 
 ## Contenido
 
-Los artículos son Markdown en `src/content/post/`. El nombre del archivo es el
-slug de la URL.
+Los posts se crean y editan desde `/admin/compose`, no como archivos. Categorías
+válidas (`src/types/index.ts`, `POST_CATEGORIES`): `desarrollo`, `saas`,
+`seguridad`, `agroindustria`, `casos-estudio`, `opinion`. Estado: `draft` o
+`published`; solo se listan los `published`, ordenados por `publishedAt`
+descendente. El slug se genera automático desde el título (`slugify` en
+`src/lib/utils.ts`, normaliza acentos). El read time se calcula on the fly desde
+el body (`calculateReadTime`, mínimo 3 min), no se persiste.
 
-```yaml
----
-title: 'Título del artículo'
-date: 2026-04-12
-description: 'Descripción breve para SEO (máx. 160 caracteres recomendado)'
-category: 'Desarrollo de software'
-cover: /images/banner.png
-readTime: '5 min'
-featured: false
----
-```
+Los tres posts que existían como Markdown en el sitio Astro (`welcome`,
+`terracore`, `forgotten-portal-pentesting-dockerlabs`) no se migraron
+automáticamente a la base de datos; hay que reingresarlos manualmente vía el
+editor una vez haya un proyecto de Supabase conectado.
 
-Categorías válidas: `Bienvenida`, `Desarrollo de software`, `SaaS y producto`,
-`Seguridad`, `Casos de estudio`.
-
-Las imágenes que sube el CMS van a `public/images/blog/`. Las que se referencian a
-mano suelen estar en `public/images/`.
+Las imágenes de posts se suben a Supabase Storage; las de marca (logo, iconos)
+siguen en `public/`.
 
 ## Restricciones
 
-- No cambies el esquema de `content.config.ts` sin actualizar
-  `public/admin/config.yml` en el mismo commit.
-- No metas la paleta ni las fuentes en `tailwind.config.mjs`: el tema vive en
-  `@theme` dentro de `global.css`.
-- No conviertas componentes `.astro` a React sin necesidad real de interactividad.
-  React aquí son islas puntuales, no el modo por defecto.
+- No metas la paleta ni las fuentes en `tailwind.config.ts`: el tema vive en
+  `@theme` dentro de `globals.css`.
 - El copy del sitio va en español.
-- No hagas push ni merge directo a `main` (ver sección Git): dispara deploy a
-  producción.
+- No hagas push ni merge directo a `main`, `stg` ni `dev` (ver sección Git):
+  `main` dispara deploy a producción.
 - No corras comandos destructivos (`rm -rf`, `git reset --hard`, `git push
   --force`) sin confirmación explícita.
