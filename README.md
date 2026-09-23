@@ -74,9 +74,11 @@ mismos valores (la pooled en `DATABASE_URL`, la directa en `DIRECT_URL`).
 | `npx prisma migrate dev --name <descripcion>` | Crea y aplica una migración en dev |
 | `npx prisma migrate deploy` | Aplica migraciones existentes sin crear una nueva (CI/prod) |
 
-Vercel no usa `npm run build` para este proyecto: usa `vercel-build`
-(`prisma migrate deploy && next build`), así que cada deploy aplica las
-migraciones pendientes solo. No hace falta correr nada a mano en Vercel.
+Vercel no usa `npm run build` para este proyecto: usa `vercel-build`. En
+producción (`VERCEL_ENV=production`, el deploy de `main`) corre
+`prisma migrate deploy` y después `next build`, así que aplica las migraciones
+pendientes solo; en los previews solo compila, sin tocar ninguna base. No hace
+falta correr nada a mano en Vercel.
 
 ## Estructura
 

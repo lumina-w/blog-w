@@ -8,10 +8,11 @@ Blog oficial de Lúmina W (studio de software en Medellín), en `blog.luminaw.co
 Blog técnico curado con comunidad: posts, comentarios threaded, perfiles, follow
 y favoritos. Contenido persistido en Postgres (Supabase), no en Markdown.
 
-**Migración en curso.** Este repo se está migrando de Astro + Decap CMS +
-Netlify a Next.js 15 + Prisma + Supabase + NextAuth + Vercel. Mientras dure la
-migración puede haber referencias sueltas al stack anterior; si encuentras una
-inconsistencia entre este archivo y el código, señálala en vez de asumir.
+**Stack actual.** Next.js 15 + Prisma + Supabase + NextAuth, desplegado en
+Vercel. El sitio anterior era Astro + Decap CMS; quedan de él el tema visual,
+las imágenes de `public/images/` y los commits viejos del CMS. Si encuentras
+otra referencia al stack anterior, o una inconsistencia entre este archivo y el
+código, señálala en vez de asumir.
 
 ## Comandos
 
@@ -119,11 +120,14 @@ Valentina a mano.
 Vercel genera un preview deploy automático por PR abierto; no hace falta
 configurarlo a mano salvo que cambie la integración del repo.
 
-**Migraciones en cada deploy.** `package.json` tiene un script
-`vercel-build` (`prisma migrate deploy && next build`) que Vercel usa
-automático en vez de `build` — no hay que configurar nada en el dashboard.
-Esto corre las migraciones pendientes contra `DIRECT_URL` antes de buildear,
-así que un deploy nunca queda con schema desactualizado. `npm run build` (el
+**Migraciones solo en producción.** `package.json` tiene un script
+`vercel-build` que Vercel usa automático en vez de `build`, sin configurar nada
+en el dashboard. Corre `prisma migrate deploy` contra `DIRECT_URL` solo cuando
+`VERCEL_ENV` es `production` (el deploy de `main`) y después `next build`, así
+que producción nunca queda con schema desactualizado. Los previews (PRs, `dev`,
+`stg`) solo compilan: una migración de un PR sin mergear no toca ninguna base, y
+el preview no necesita `DIRECT_URL` para compilar. Sin `DATABASE_URL`/`DIRECT_URL`,
+el deploy de producción falla a propósito. `npm run build` (el
 que corre CI) sigue sin tocar la base de datos, a propósito: no tiene
 `DATABASE_URL`/`DIRECT_URL` configurados como secret y no debería
 necesitarlos para verificar que el código compila.
