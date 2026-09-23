@@ -1,7 +1,7 @@
 # Checkpoint — Blog Lúmina W MVP
 
 **Last updated:** 2026-09-23
-**Base commit:** `06fe09b` (`dev`, after PR #6 and PR #7 merged)
+**Base commit:** `a0a4525` (`dev`, after PR #18 merged)
 
 ## What's Done ✅
 
@@ -37,6 +37,9 @@
       PR, commitlint on commits and PR titles, `dev -> stg -> main` base check,
       auto-merge into `dev` once required checks pass, daily `dev -> stg`
       promotion and merged-branch cleanup (see `CLAUDE.md` § Git)
+- [x] README's "Última revisión" line now notes the shared agents workflows
+      version (`agents v4.3.0`) alongside the date, so future version bumps
+      of the shared workflows have a place to be reflected
 
 ## What's Pending ⏳
 
