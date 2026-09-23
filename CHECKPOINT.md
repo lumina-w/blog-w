@@ -1,6 +1,6 @@
 # Checkpoint — Blog Lúmina W MVP
 
-**Last updated:** 2026-09-21
+**Last updated:** 2026-09-23
 **Base commit:** `06fe09b` (`dev`, after PR #6 and PR #7 merged)
 
 ## What's Done ✅
@@ -32,6 +32,10 @@
       Vercel deploy applies pending migrations automatically, against
       `DIRECT_URL` (`schema.prisma` now has a `directUrl`, separate from the
       pooled `DATABASE_URL` the app uses at runtime)
+- [x] Shared git flow of the eight Lúmina W repos: CI `Lint & build` on every
+      PR, commitlint on commits and PR titles, `dev -> stg -> main` base check,
+      auto-merge into `dev` once required checks pass, daily `dev -> stg`
+      promotion and merged-branch cleanup (see `CLAUDE.md` § Git)
 
 ## What's Pending ⏳
 

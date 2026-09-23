@@ -153,8 +153,9 @@ main` en [`CLAUDE.md`](CLAUDE.md#git).
 ## Contribuir
 
 Todo cambio de código pasa por PR contra `dev` (nunca push directo a `dev`,
-`stg` ni `main`). Convención de ramas, commits y el checklist de PR están en
-[`CLAUDE.md`](CLAUDE.md#git).
+`stg` ni `main`). El PR a `dev` se mergea solo cuando los checks requeridos
+pasan (`automerge-dev.yml`); `stg -> main` se mergea a mano. Convención de
+ramas, commits y el checklist de PR están en [`CLAUDE.md`](CLAUDE.md#git).
 
 ## Troubleshooting
 
