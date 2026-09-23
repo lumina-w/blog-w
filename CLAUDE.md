@@ -32,40 +32,55 @@ Node 20+.
 
 ## Git
 
-**Branches:** `<type>/<short-kebab-description>`. Allowed types: `feature`,
-`fix`, `chore`, `refactor`, `docs`, `test`, `security`, e.g.
-`docs/add-claude-md`. Los commits `[ADDING] --slug` / `[UPDATING] --slug` que
-aparecen en el log viejo los generaba Decap CMS (`git-gateway`) en el sitio
-Astro; ya no aplica desde la migración a Next.js, no es un patrón a imitar.
+<!-- shared-git-flow:start -->
 
-**Commits:** Conventional Commits in English for code changes,
-`<type>(<scope>): <imperative summary>`, with a mandatory scope, lowercase after
-the colon, no trailing period, under ~72 characters, no em-dash (U+2014).
-Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`,
-`ci`, `chore`, `revert`. Scopes: `api`, `ui`, `db`, `auth`, `ci`, `deploy`,
-`docs`, `config`, `tests`, `security`, `deps`, `core`. El contenido del blog lo
-commitea el CMS automáticamente.
+### Shared git flow
 
-**Nunca hagas push directo a `main`.** Vercel hace deploy a producción en cada
-push a esa rama. Todo cambio de código pasa por PR.
+This section is identical in the eight Lúmina W repos: `terracore-back`, `terracore-front`, `terracore-page`, `okroot-back`, `okroot-front`, `okroot-page`, `luminaw-page` and `blog-w`. Change it in all eight in the same task, or not at all.
 
-**Claude workflow.** Este repo tiene tres ramas de larga vida: `dev` (integración),
-`stg` (staging / pre-producción) y `main` (producción). Claude nunca trabaja
-directo sobre ninguna de las tres: siempre desde una rama de tarea, con un
-branch y un PR por tarea:
+**Branches.** Flow `dev -> stg -> main`. Every task starts from an up-to-date `dev`, never from `stg` or `main`, on a branch named `<type>/<short-kebab-case-description>`. Types: `feature`, `fix`, `chore`, `refactor`, `docs`, `test`, `security`. Dependabot's `dependabot/` branches are exempt. Branch names are a convention: no CI check enforces them.
 
-1. `git fetch`, luego crea la rama de tarea desde `dev` actualizado, con nombre
-   `<type>/<short-kebab-description>` (types: `feature`, `fix`, `chore`,
-   `refactor`, `docs`, `test`, `security`).
-2. Commit con Conventional Commits en inglés,
-   `<type>(<scope>): <imperative summary>`, siempre con scope. Corre el build
-   primero; nunca commitees en rojo.
-3. Push solo de la rama de tarea, y abre el PR con base `dev`.
-4. Una vez el trabajo en `dev` está validado, promuévelo a `stg` (PR
-   `dev` → `stg`) y de ahí a `main` (PR `stg` → `main`). Vercel deploya a
-   producción en cada push a `main`, así que ese último PR es el gate final.
-5. Nunca push ni merge directo a `dev`, `stg` o `main`, y nunca mergees un PR
-   salvo que el usuario lo pida explícitamente.
+**Commits and PR titles.** Conventional Commits: `<type>(<scope>): <imperative summary>`, in English, lowercase after the colon, no trailing period, at most 72 characters, no em-dash (U+2014). The scope is mandatory.
+
+- Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+- Scopes: `api`, `ui`, `db`, `auth`, `ci`, `deploy`, `docs`, `config`, `tests`, `security`, `deps`, `core`, `seo`, `a11y`.
+
+`.commitlintrc.json` enforces both lists, the mandatory scope and the length. `commit-lint.yml` checks every pushed commit and `pr-title.yml` checks the PR title, which is what lands on the base branch after the squash merge. No tool checks the em-dash rule: apply it by hand. Where a repo has a `.github/dependabot.yml`, its commit prefixes are `chore(deps)` for packages and images and `chore(ci)` for GitHub Actions, so its PRs pass the same checks.
+
+**Pull requests.** Base `dev`, not a draft, one branch and one PR per task. The body is in English with `## What`, `## Why`, `## Test plan` and `## Not verified`; only tick a test-plan item that was actually run, naming the command and its result. Promotion is PR-only and one stage at a time, `dev -> stg` then `stg -> main`, and `validate-pr-base.yml` rejects any other base and head pair. The one exception is a head whose tree is identical to `dev` or `stg` (`git diff --quiet`), the only way to resolve a promotion conflict while both branches are protected. That check reads the base from the event payload, so after retargeting a PR, edit its title or body to fire a fresh `edited` event instead of re-running the old job.
+
+**Claude.** Claude may commit, push and open the PR without asking: this flow is the standing authorization, for the autonomous dev agent (`claude.yml`) and interactive runs alike. Four layers apply, each one only narrowing the one above it:
+
+1. `~/.claude/CLAUDE.md` on the user's machine: cross-repo defaults.
+2. Global hooks on the user's machine: what runs or is blocked before a tool call.
+3. This repo's `CLAUDE.md`, which wins over layer 1 where they overlap.
+4. The `claude_args` of `claude.yml` (its `--allowedTools` list, where it has one), the hard ceiling for the autonomous run its label triggers.
+
+Claude never pushes directly to `dev`, `stg` or `main`, never merges a PR into `dev` by hand and never merges into `stg` or `main`.
+
+**Merging into `dev` is automatic.** `automerge-dev.yml` arms squash auto-merge on every non-draft PR into `dev` from a branch of this repo, with no label and no human step. Branch protection holds the merge until the required checks are green and the branch is up to date; a red check leaves the PR open. Two kinds of PR are left out on purpose. Fork PRs, so an outside branch cannot merge itself. Dependabot PRs (author `dependabot[bot]`), which wait for the user to review and merge them. The job reads the PR author, not `github.actor`, which changes when someone reopens the PR, and it does not exclude every bot, since a PR opened by the `claude.yml` agent can have a bot author. Everything else merges with 0 approvals once CI is green, including a PR nobody read: that is the accepted trade-off.
+
+Auto-merge is armed with the `PROMOTE_TOKEN` secret, not with the workflow's `GITHUB_TOKEN`. A merge armed with `GITHUB_TOKEN` is made by `github-actions[bot]`, and GitHub starts no workflow for what that token does: no `push` workflow ran on `dev` and the head branch was not deleted. With `PROMOTE_TOKEN` the merge is made by the token's owner, like a manual merge. If the secret is missing, the job fails with an explicit error and the PR stays open.
+
+**Promotions.** `dev -> stg`: `promote-dev-to-stg.yml` opens the PR daily at 10:00 UTC (05:00 Colombia) and merges it once the required checks pass; it needs the same `PROMOTE_TOKEN`. Outside that scheduled job, only the user merges it. `stg -> main`: always merged by the user, by hand, with no exception; green checks are a precondition, never a trigger.
+
+**Branch cleanup.** "Automatically delete head branches" is on. On top of it, `delete-merged-branches.yml` runs every 12 hours (04:30 and 16:30 UTC) and deletes the branches of PRs merged into `dev`, skipping `dev`, `stg`, `main`, the default branch, protected and fork branches, branches with an open PR and any branch whose tip moved past the merged PR's head. Run it by hand from Actions with `dry_run` to list what it would delete.
+
+**Shared files.** `automerge-dev.yml`, `commit-lint.yml`, `pr-title.yml`, `validate-pr-base.yml`, `delete-merged-branches.yml`, `promote-dev-to-stg.yml` and `.commitlintrc.json` are byte-identical in the eight repos. What differs per repo is `ci.yml`, which runs that stack's gates on every PR (see this repo's done criteria), and the list of required checks in branch protection.
+
+<!-- shared-git-flow:end -->
+
+### Notas de este repo
+
+- **`main` es producción.** Vercel hace deploy a producción en cada push a
+  `main`, así que el PR `stg -> main` es el gate final y lo mergea solo
+  Valentina.
+- **CI en cada PR** (`.github/workflows/ci.yml`, job `Lint & build`):
+  `npm ci`, `npm run lint` y `npm run build`. Son los mismos comandos que
+  definen una tarea terminada (ver Comandos).
+- Los commits `[ADDING] --slug` / `[UPDATING] --slug` del log viejo los
+  generaba Decap CMS (`git-gateway`) en el sitio Astro. Ya no aplican desde la
+  migración a Next.js; no es un patrón a imitar.
 
 ### Agentes
 
@@ -88,8 +103,10 @@ antes de pedir merge:
       generada y corrida (`npx prisma migrate dev --name <descripcion>`)
 - [ ] Claude Code Review (u otro review automático configurado en CI) sin
       hallazgos bloqueantes
-- [ ] Aprobación manual de Valentina antes de mergear — Claude nunca mergea
-      sin que ella lo pida explícitamente para ese PR
+
+El merge a `dev` no pide aprobación manual: lo hace `automerge-dev.yml` cuando
+los checks requeridos pasan (ver Shared git flow). `stg -> main` sí lo mergea
+Valentina a mano.
 
 ### Deploy
 
