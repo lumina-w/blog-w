@@ -74,9 +74,11 @@ mismos valores (la pooled en `DATABASE_URL`, la directa en `DIRECT_URL`).
 | `npx prisma migrate dev --name <descripcion>` | Crea y aplica una migración en dev |
 | `npx prisma migrate deploy` | Aplica migraciones existentes sin crear una nueva (CI/prod) |
 
-Vercel no usa `npm run build` para este proyecto: usa `vercel-build`
-(`prisma migrate deploy && next build`), así que cada deploy aplica las
-migraciones pendientes solo. No hace falta correr nada a mano en Vercel.
+Vercel no usa `npm run build` para este proyecto: usa `vercel-build`. En
+producción (`VERCEL_ENV=production`, el deploy de `main`) corre
+`prisma migrate deploy` y después `next build`, así que aplica las migraciones
+pendientes solo; en los previews solo compila, sin tocar ninguna base. No hace
+falta correr nada a mano en Vercel.
 
 ## Estructura
 
@@ -153,8 +155,9 @@ main` en [`CLAUDE.md`](CLAUDE.md#git).
 ## Contribuir
 
 Todo cambio de código pasa por PR contra `dev` (nunca push directo a `dev`,
-`stg` ni `main`). Convención de ramas, commits y el checklist de PR están en
-[`CLAUDE.md`](CLAUDE.md#git).
+`stg` ni `main`). El PR a `dev` se mergea solo cuando los checks requeridos
+pasan (`automerge-dev.yml`); `stg -> main` se mergea a mano. Convención de
+ramas, commits y el checklist de PR están en [`CLAUDE.md`](CLAUDE.md#git).
 
 ## Troubleshooting
 
@@ -173,3 +176,5 @@ Privado — todos los derechos reservados por Lúmina W.
 ## Contacto
 
 [luminaw.co](https://luminaw.co) · [@luminaw.co](https://instagram.com/luminaw.co) en Instagram
+
+Última revisión: 2026-09-23 (agents v4.3.0)

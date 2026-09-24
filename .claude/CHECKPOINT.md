@@ -1,7 +1,7 @@
 # Checkpoint — Blog Lúmina W MVP
 
-**Last updated:** 2026-09-21
-**Base commit:** `06fe09b` (`dev`, after PR #6 and PR #7 merged)
+**Last updated:** 2026-09-23
+**Base commit:** `a0a4525` (`dev`, after PR #18 merged)
 
 ## What's Done ✅
 
@@ -28,10 +28,18 @@
 - [x] `npx tsc --noEmit` passing
 - [x] `npm run lint` passing (no errors or warnings)
 - [x] `npm run build` passing
-- [x] `vercel-build` script (`prisma migrate deploy && next build`) so every
-      Vercel deploy applies pending migrations automatically, against
+- [x] `vercel-build` script: the production deploy (`VERCEL_ENV=production`)
+      runs `prisma migrate deploy` then `next build`; previews only build,
+      so an unmerged PR never migrates a database. Migrations run against
       `DIRECT_URL` (`schema.prisma` now has a `directUrl`, separate from the
       pooled `DATABASE_URL` the app uses at runtime)
+- [x] Shared git flow of the eight Lúmina W repos: CI `Lint & build` on every
+      PR, commitlint on commits and PR titles, `dev -> stg -> main` base check,
+      auto-merge into `dev` once required checks pass, daily `dev -> stg`
+      promotion and merged-branch cleanup (see `CLAUDE.md` § Git)
+- [x] README's "Última revisión" line now notes the shared agents workflows
+      version (`agents v4.3.0`) alongside the date, so future version bumps
+      of the shared workflows have a place to be reflected
 
 ## What's Pending ⏳
 
@@ -52,7 +60,9 @@
 - [ ] Verify a sender domain in Brevo so the notification emails actually
       send
 - [ ] Redeploy once the env vars are set — `vercel-build` takes care of the
-      migrations, nothing to run by hand
+      migrations on the production deploy, nothing to run by hand. Until then
+      the production deploy fails at `prisma migrate deploy` (no `DIRECT_URL`).
+      Previews no longer need these vars to build
 - [ ] Insert a real `Invitation` row (no admin UI for this yet, Phase 2) and
       walk the invite-accept flow once in a browser
 - [ ] Re-enter the 3 posts that existed as Markdown on the Astro site
@@ -91,7 +101,7 @@ test (home, a post, a profile, the invite flow) against the real site.
 ## Deployment Readiness
 
 - [x] All env vars documented (`.env.local.example`)
-- [x] Migrations apply automatically on deploy (`vercel-build`)
+- [x] Migrations apply automatically on the production deploy (`vercel-build`)
 - [ ] Database backup procedure defined (depends on the Supabase plan chosen)
 - [ ] Error monitoring (optional for MVP)
 - [ ] Performance baseline (Vercel Analytics)
