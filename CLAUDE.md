@@ -31,6 +31,25 @@ se considera terminada cuando ambas pasan sin errores.
 
 Node 20+.
 
+## Runner de CI: efímero `[self-hosted, build, lumina-w]`
+
+Los jobs de CI y automatización corren en runners JIT efímeros de la org `lumina-w` sobre el
+build VPS (VPS A). Un listener (`gha-listener-lumina-w.service`, usuario de sistema
+`gha-runner`, Docker rootless) registra un runner de un solo uso por job dentro de un
+contenedor `--rm` sin volúmenes, sin el socket de Docker del host, con `cap-drop ALL` y
+`no-new-privileges`. Un job a la vez: los jobs de todos los repos de la org comparten una
+fila. Los workflows compartidos de `lumina-w/agents` reciben el runner por su input
+`runner-label: '["self-hosted", "build", "lumina-w"]'`.
+
+| Migrado a `[self-hosted, build, lumina-w]` | Sigue en `ubuntu-latest` | Por qué |
+|---|---|---|
+| `ci.yml` → `build`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml` | |  |
+| | `promote-dev-to-stg.yml` | Usa el CLI `gh`, que la imagen del runner no trae |
+| | `automerge-dev.yml`, `delete-merged-branches.yml`, `claude.yml`, `claude-code-review.yml` | Usa el CLI `gh`, que la imagen del runner todavía no trae |
+
+Un job solo puede ir al runner efímero si no necesita daemon Docker (`services:`,
+`container:`, actions que hacen `docker run`, builds de imagen) ni `sudo`/`apt-get`.
+
 ## Git
 
 <!-- shared-git-flow:start -->
