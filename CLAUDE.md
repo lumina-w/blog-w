@@ -43,9 +43,7 @@ fila. Los workflows compartidos de `lumina-w/agents` reciben el runner por su in
 
 | Migrado a `[self-hosted, build, lumina-w]` | Sigue en `ubuntu-latest` | Por qué |
 |---|---|---|
-| `ci.yml` → `build`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml` | |  |
-| | `promote-dev-to-stg.yml` | Usa el CLI `gh`, que la imagen del runner no trae |
-| | `automerge-dev.yml`, `delete-merged-branches.yml`, `claude.yml`, `claude-code-review.yml` | Usa el CLI `gh`, que la imagen del runner todavía no trae |
+| `ci.yml` → `build`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `promote-dev-to-stg.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `claude.yml`, `claude-code-review.yml` | |  |
 
 Un job solo puede ir al runner efímero si no necesita daemon Docker (`services:`,
 `container:`, actions que hacen `docker run`, builds de imagen) ni `sudo`/`apt-get`.
