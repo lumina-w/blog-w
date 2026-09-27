@@ -4,10 +4,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authOptions } from '@/lib/auth';
 import { sendFavoriteNotification } from '@/lib/brevo';
 import { db } from '@/lib/db';
+import { consumeRateLimit } from '@/lib/rate-limit';
 
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await consumeRateLimit(`favorite:user:${session.user.id}`, 30, 60 * 60 * 1000)).allowed) {
+    return NextResponse.json({ error: 'demasiadas solicitudes' }, { status: 429 });
+  }
 
   const { postId } = await request.json();
   const post = await db.post.findUnique({

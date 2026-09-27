@@ -4,10 +4,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authOptions } from '@/lib/auth';
 import { sendFollowNotification } from '@/lib/brevo';
 import { db } from '@/lib/db';
+import { consumeRateLimit } from '@/lib/rate-limit';
 
 export async function POST(_request: NextRequest, { params }: { params: Promise<{ userId: string }> }) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!(await consumeRateLimit(`follow:user:${session.user.id}`, 30, 60 * 60 * 1000)).allowed) {
+    return NextResponse.json({ error: 'demasiadas solicitudes' }, { status: 429 });
+  }
 
   const { userId } = await params;
   if (userId === session.user.id) return NextResponse.json({ error: 'cannot follow yourself' }, { status: 400 });
