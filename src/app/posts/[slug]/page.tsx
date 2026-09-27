@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 
 import { AuthorCard } from '@/components/AuthorCard';
 import { CommentThread } from '@/components/CommentThread';
+import { MarkdownContent } from '@/components/MarkdownContent';
 import { authOptions } from '@/lib/auth';
 import { db, publicAuthorSelect } from '@/lib/db';
 import { calculateReadTime } from '@/lib/utils';
@@ -36,6 +37,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
       author: { select: publicAuthorSelect },
       comments: {
         include: { author: { select: publicAuthorSelect } },
+        where: { status: 'published' },
         orderBy: { createdAt: 'asc' },
       },
     },
@@ -75,7 +77,9 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         />
       )}
 
-      <div className="prose mt-8 max-w-none">{post.body}</div>
+      <div className="mt-8">
+        <MarkdownContent content={post.body} />
+      </div>
 
       <div className="mt-12">
         <AuthorCard author={post.author} isFollowing={isFollowing} />

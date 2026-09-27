@@ -21,15 +21,15 @@
 
 | Feature | Priority | Effort | Owner |
 |---|---|---|---|
-| Search (Algolia/Pagefind) | High | Medium | Dev |
-| Category filters | High | Low | Dev |
+| Search (database query) | ✅ | Done | Dev |
+| Category filters | ✅ | Done | Dev |
 | Table of contents | Medium | Low | Dev |
-| Newsletter (Brevo) | Medium | Medium | Dev + Brevo |
-| RSS feed | Low | Low | Dev |
-| Reading progress bar | Low | Low | Dev |
+| Newsletter (Brevo) | ✅ | Done, requires Brevo list ID | Dev + Brevo |
+| RSS feed | ✅ | Done | Dev |
+| Reading progress bar | ✅ | Done | Dev |
 | Save for later (read list) | Medium | Low | Dev |
 | Related posts | Low | Medium | Dev |
-| Invite generation UI (Valentina self-serve) | High | Low | Dev |
+| Invite generation UI (Valentina self-serve) | ✅ | Done | Dev |
 
 **Target:** Better content discoverability, reader engagement metrics.
 

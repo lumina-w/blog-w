@@ -52,6 +52,10 @@ email). Resumen rápido:
 | `ADMIN_EMAIL` | Único email con acceso a `/admin/compose` |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_STORAGE_BUCKET` | Storage de imágenes |
 | `BREVO_API_KEY` | Envío de notificaciones (reply, follow, favorite) |
+| `BREVO_SENDER_NAME`, `BREVO_SENDER_EMAIL` | Remitente de Brevo |
+| `BREVO_NEWSLETTER_LIST_ID` | Lista de contactos para newsletter |
+| `MODERATION_BLOCKED_TERMS`, `MODERATION_MAX_LINKS` | Reglas automáticas de moderación |
+| `NEXT_PUBLIC_VERCEL_ANALYTICS` | Activa Vercel Web Analytics |
 
 Para las OAuth apps: la callback URL en GitHub/Google es
 `{NEXTAUTH_URL}/api/auth/callback/github` y `/google` respectivamente (NextAuth
@@ -70,6 +74,8 @@ mismos valores (la pooled en `DATABASE_URL`, la directa en `DIRECT_URL`).
 | `npm run build` | Build de producción |
 | `npm run start` | Sirve el build de producción |
 | `npm run lint` | ESLint |
+| `npm test` | Tests unitarios con Vitest |
+| `npm run test:watch` | Tests en modo watch |
 | `npx prisma generate` | Regenera el cliente de Prisma tras tocar `schema.prisma` |
 | `npx prisma migrate dev --name <descripcion>` | Crea y aplica una migración en dev |
 | `npx prisma migrate deploy` | Aplica migraciones existentes sin crear una nueva (CI/prod) |
@@ -85,8 +91,8 @@ falta correr nada a mano en Vercel.
 ```
 src/
 ├── app/              # Rutas (App Router): páginas + API routes
-├── components/       # Navbar, Footer, PostCard, AuthorCard, CommentThread, ComposeForm, InviteForm
-├── lib/              # auth.ts, db.ts, supabase.ts, brevo.ts, utils.ts
+├── components/       # UI, moderación, invitaciones, Markdown y newsletter
+├── lib/              # auth, db, rate limiting, moderación, Brevo y utils
 ├── styles/           # globals.css (tokens de diseño en @theme)
 └── types/            # tipos compartidos
 
@@ -120,8 +126,13 @@ visual.
 | `/api/comments` | POST | Crea un comentario (raíz o reply), notifica por email |
 | `/api/favorites` | POST, DELETE | Marca/desmarca favorito, notifica al autor |
 | `/api/follow/[userId]` | POST, DELETE | Sigue/deja de seguir, notifica al usuario seguido |
+| `/api/admin/comments` | GET, PATCH | Cola y decisiones de moderación (admin) |
+| `/api/admin/invitations` | GET, POST | Lista y crea invitaciones (admin) |
+| `/api/newsletter` | POST | Suscribe un email a Brevo |
+| `/feed.xml` | GET | Feed RSS de publicaciones |
+| `/sitemap.xml` | GET | Sitemap dinámico |
 
-Todas menos `GET /api/posts` requieren sesión activa.
+Todas las mutaciones de contenido requieren sesión activa; las rutas de administración requieren además `ADMIN_EMAIL`. Los comentarios pasan por moderación automática y los endpoints de escritura aplican rate limiting persistente en Prisma.
 
 ## Auth
 
@@ -135,7 +146,7 @@ email en `ADMIN_EMAIL` puede acceder a `/admin/compose`.
 
 - Usa el alias `@/` para imports (`@/lib/db`, `@/components/Navbar`), no rutas
   relativas.
-- Componentes que necesitan `useSession` u otro hook de cliente van con
+- El cuerpo de los posts acepta Markdown sanitizado con GFM. Componentes que necesitan `useSession` u otro hook de cliente van con
   `'use client'` arriba (`Navbar`, `AuthorCard`, `ComposeForm`,
   `CommentThread`, `InviteForm`); el resto son server components que
   consultan Prisma directo.

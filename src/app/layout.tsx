@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import { Poppins, Raleway } from 'next/font/google';
+import { Analytics } from '@vercel/analytics/react';
 
 import { Footer } from '@/components/Footer';
 import { Navbar } from '@/components/Navbar';
 import { Providers } from '@/components/Providers';
+import { ReadingProgress } from '@/components/ReadingProgress';
 
 import '@/styles/globals.css';
 
@@ -39,8 +41,10 @@ export default function RootLayout({
       <body>
         <Providers>
           <Navbar />
+          <ReadingProgress />
           <main id="main-content">{children}</main>
           <Footer />
+          {process.env.NEXT_PUBLIC_VERCEL_ANALYTICS === 'true' && <Analytics />}
         </Providers>
       </body>
     </html>
