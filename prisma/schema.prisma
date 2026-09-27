@@ -1,6 +1,12 @@
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  // Conexión pooled (pgbouncer, puerto 6543 en Supabase): la usa la app en
+  // runtime, apta para serverless.
+  url       = env("DATABASE_URL")
+  // Conexión directa (puerto 5432): la necesitan las migraciones, pgbouncer
+  // en modo transacción no soporta los prepared statements que usa
+  // `prisma migrate`.
+  directUrl = env("DIRECT_URL")
 }
 
 generator client {
@@ -8,9 +14,9 @@ generator client {
 }
 
 model User {
-  id            String         @id @default(cuid())
-  email         String         @unique
-  username      String         @unique
+  id            String    @id @default(cuid())
+  email         String    @unique
+  username      String    @unique
   name          String
   avatar        String?
   bio           String?
@@ -40,13 +46,13 @@ model User {
 // mano. El token vive acá (no solo en User.inviteToken) para poder invitar
 // un email antes de que exista el User, y para llevar el historial de uso.
 model Invitation {
-  id        String    @id @default(cuid())
-  email     String    @unique
-  token     String    @unique
-  used      Boolean   @default(false)
+  id        String   @id @default(cuid())
+  email     String   @unique
+  token     String   @unique
+  used      Boolean  @default(false)
   userId    String? // se completa cuando se acepta la invitación
   createdBy String // id del usuario que la generó (Valentina)
-  createdAt DateTime  @default(now())
+  createdAt DateTime @default(now())
   expiresAt DateTime // +7 días por defecto
 }
 
@@ -73,20 +79,24 @@ model Post {
 }
 
 model Comment {
-  id        String    @id @default(cuid())
-  body      String
-  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
-  postId    String
-  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  authorId  String
-  parent    Comment?  @relation("replies", fields: [parentId], references: [id], onDelete: Cascade)
-  parentId  String?
-  replies   Comment[] @relation("replies")
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id               String    @id @default(cuid())
+  body             String
+  post             Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId           String
+  author           User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId         String
+  parent           Comment?  @relation("replies", fields: [parentId], references: [id], onDelete: Cascade)
+  parentId         String?
+  replies          Comment[] @relation("replies")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  status           String    @default("published") // published, pending, rejected
+  moderationReason String?
+  moderatedAt      DateTime?
 
   @@index([postId])
   @@index([parentId])
+  @@index([status])
 }
 
 model Favorite {
@@ -157,4 +167,11 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+model RateLimit {
+  key       String   @id
+  count     Int      @default(0)
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
 }

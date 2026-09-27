@@ -44,17 +44,27 @@ email). Resumen rápido:
 
 | Variable | Para qué |
 |---|---|
-| `DATABASE_URL` | Conexión a Postgres (Supabase) |
+| `DATABASE_URL` | Conexión pooled a Postgres (Supabase, puerto 6543) — la usa la app |
+| `DIRECT_URL` | Conexión directa (puerto 5432) — la usan las migraciones, no la app |
 | `NEXTAUTH_SECRET`, `NEXTAUTH_URL` | Firma de sesión de NextAuth |
 | `GITHUB_ID`, `GITHUB_SECRET` | OAuth app de GitHub |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth app de Google |
 | `ADMIN_EMAIL` | Único email con acceso a `/admin/compose` |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_STORAGE_BUCKET` | Storage de imágenes |
 | `BREVO_API_KEY` | Envío de notificaciones (reply, follow, favorite) |
+| `BREVO_SENDER_NAME`, `BREVO_SENDER_EMAIL` | Remitente de Brevo |
+| `BREVO_NEWSLETTER_LIST_ID` | Lista de contactos para newsletter |
+| `MODERATION_BLOCKED_TERMS`, `MODERATION_MAX_LINKS` | Reglas automáticas de moderación |
+| `NEXT_PUBLIC_VERCEL_ANALYTICS` | Activa Vercel Web Analytics |
 
 Para las OAuth apps: la callback URL en GitHub/Google es
 `{NEXTAUTH_URL}/api/auth/callback/github` y `/google` respectivamente (NextAuth
 la expone automático, no hace falta crear una página aparte).
+
+**Si conectás Supabase vía el marketplace nativo de Vercel**, esa integración
+arma sus propias variables (`POSTGRES_URL`, `POSTGRES_PRISMA_URL`, etc.), no
+`DATABASE_URL`/`DIRECT_URL`. Hay que agregar esas dos a mano en Vercel con los
+mismos valores (la pooled en `DATABASE_URL`, la directa en `DIRECT_URL`).
 
 ## Scripts
 
@@ -64,17 +74,26 @@ la expone automático, no hace falta crear una página aparte).
 | `npm run build` | Build de producción |
 | `npm run start` | Sirve el build de producción |
 | `npm run lint` | ESLint |
+| `npm test` | Tests unitarios con Vitest |
+| `npm run test:watch` | Tests en modo watch |
 | `npx prisma generate` | Regenera el cliente de Prisma tras tocar `schema.prisma` |
 | `npx prisma migrate dev --name <descripcion>` | Crea y aplica una migración en dev |
 | `npx prisma migrate deploy` | Aplica migraciones existentes sin crear una nueva (CI/prod) |
+| `npm run db:seed` | Restaura los tres posts históricos y su autor mediante upsert |
+
+Vercel no usa `npm run build` para este proyecto: usa `vercel-build`. En
+producción (`VERCEL_ENV=production`, el deploy de `main`) corre
+`prisma migrate deploy` y después `next build`, así que aplica las migraciones
+pendientes solo; en los previews solo compila, sin tocar ninguna base. No hace
+falta correr nada a mano en Vercel.
 
 ## Estructura
 
 ```
 src/
 ├── app/              # Rutas (App Router): páginas + API routes
-├── components/       # Navbar, Footer, PostCard, AuthorCard, CommentThread, ComposeForm, InviteForm
-├── lib/              # auth.ts, db.ts, supabase.ts, brevo.ts, utils.ts
+├── components/       # UI, moderación, invitaciones, Markdown y newsletter
+├── lib/              # auth, db, rate limiting, moderación, Brevo y utils
 ├── styles/           # globals.css (tokens de diseño en @theme)
 └── types/            # tipos compartidos
 
@@ -108,8 +127,13 @@ visual.
 | `/api/comments` | POST | Crea un comentario (raíz o reply), notifica por email |
 | `/api/favorites` | POST, DELETE | Marca/desmarca favorito, notifica al autor |
 | `/api/follow/[userId]` | POST, DELETE | Sigue/deja de seguir, notifica al usuario seguido |
+| `/api/admin/comments` | GET, PATCH | Cola y decisiones de moderación (admin) |
+| `/api/admin/invitations` | GET, POST | Lista y crea invitaciones (admin) |
+| `/api/newsletter` | POST | Suscribe un email a Brevo |
+| `/feed.xml` | GET | Feed RSS de publicaciones |
+| `/sitemap.xml` | GET | Sitemap dinámico |
 
-Todas menos `GET /api/posts` requieren sesión activa.
+Todas las mutaciones de contenido requieren sesión activa; las rutas de administración requieren además `ADMIN_EMAIL`. Los comentarios pasan por moderación automática y los endpoints de escritura aplican rate limiting persistente en Prisma.
 
 ## Auth
 
@@ -123,7 +147,7 @@ email en `ADMIN_EMAIL` puede acceder a `/admin/compose`.
 
 - Usa el alias `@/` para imports (`@/lib/db`, `@/components/Navbar`), no rutas
   relativas.
-- Componentes que necesitan `useSession` u otro hook de cliente van con
+- El cuerpo de los posts acepta Markdown sanitizado con GFM. Los tres posts históricos se cargan en la base de datos con `npm run db:seed` usando `SEED_AUTHOR_EMAIL` o `ADMIN_EMAIL`. Componentes que necesitan `useSession` u otro hook de cliente van con
   `'use client'` arriba (`Navbar`, `AuthorCard`, `ComposeForm`,
   `CommentThread`, `InviteForm`); el resto son server components que
   consultan Prisma directo.
@@ -143,14 +167,16 @@ main` en [`CLAUDE.md`](CLAUDE.md#git).
 ## Contribuir
 
 Todo cambio de código pasa por PR contra `dev` (nunca push directo a `dev`,
-`stg` ni `main`). Convención de ramas, commits y el checklist de PR están en
-[`CLAUDE.md`](CLAUDE.md#git).
+`stg` ni `main`). El PR a `dev` se mergea solo cuando los checks requeridos
+pasan (`automerge-dev.yml`); `stg -> main` se mergea a mano. Convención de
+ramas, commits y el checklist de PR están en [`CLAUDE.md`](CLAUDE.md#git).
 
 ## Troubleshooting
 
 | Problema | Causa probable |
 |---|---|
 | `npm run dev` levanta pero `/` tira 500 | No hay `DATABASE_URL` válida en `.env.local`, o la DB no es alcanzable |
+| En Vercel, "Application error" al abrir el sitio | Faltan `DATABASE_URL`/`DIRECT_URL` con esos nombres exactos en las env vars del proyecto (la integración nativa de Supabase usa otros nombres, ver más arriba), o no corrieron las migraciones — revisar el log del deploy |
 | `OAuthAccountNotLinked` al loguear | No debería pasar: los providers tienen `allowDangerousEmailAccountLinking`. Si aparece, revisar que el email del OAuth coincida exactamente con el de la `Invitation` |
 | Cambié `schema.prisma` y no se refleja | Falta correr `npx prisma generate` (cliente) y `npx prisma migrate dev` (base de datos) |
 | `/admin/compose` redirige a `/` | El email logueado no coincide con `ADMIN_EMAIL` |
@@ -162,3 +188,5 @@ Privado — todos los derechos reservados por Lúmina W.
 ## Contacto
 
 [luminaw.co](https://luminaw.co) · [@luminaw.co](https://instagram.com/luminaw.co) en Instagram
+
+Última revisión: 2026-09-23 (agents v4.3.0)

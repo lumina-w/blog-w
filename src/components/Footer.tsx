@@ -1,5 +1,7 @@
 import Image from 'next/image';
 
+import { NewsletterForm } from '@/components/NewsletterForm';
+
 const developer = {
   logo: '/brand/logo-w-sm.png',
   portfolio: 'https://wavival.dev',
@@ -42,6 +44,11 @@ export function Footer() {
               </a>
             </div>
           </div>
+        </div>
+
+        <div className="mb-8 rounded-xl bg-light p-5">
+          <p className="mb-3 font-heading text-sm font-semibold text-text-primary">Recibe nuevas publicaciones</p>
+          <NewsletterForm />
         </div>
 
         <div className="border-t border-light pt-6">
