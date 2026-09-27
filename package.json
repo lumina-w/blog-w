@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "db:seed": "prisma db seed",
     "postinstall": "prisma generate"
   },
   "dependencies": {
@@ -37,7 +38,11 @@
     "prisma": "^6.3.0",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.0",
+    "tsx": "^4.19.3",
     "vitest": "^3.2.4"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
   },
   "engines": {
     "node": ">=20"

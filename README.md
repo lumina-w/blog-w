@@ -79,6 +79,7 @@ mismos valores (la pooled en `DATABASE_URL`, la directa en `DIRECT_URL`).
 | `npx prisma generate` | Regenera el cliente de Prisma tras tocar `schema.prisma` |
 | `npx prisma migrate dev --name <descripcion>` | Crea y aplica una migración en dev |
 | `npx prisma migrate deploy` | Aplica migraciones existentes sin crear una nueva (CI/prod) |
+| `npm run db:seed` | Restaura los tres posts históricos y su autor mediante upsert |
 
 Vercel no usa `npm run build` para este proyecto: usa `vercel-build`. En
 producción (`VERCEL_ENV=production`, el deploy de `main`) corre
@@ -146,7 +147,7 @@ email en `ADMIN_EMAIL` puede acceder a `/admin/compose`.
 
 - Usa el alias `@/` para imports (`@/lib/db`, `@/components/Navbar`), no rutas
   relativas.
-- El cuerpo de los posts acepta Markdown sanitizado con GFM. Componentes que necesitan `useSession` u otro hook de cliente van con
+- El cuerpo de los posts acepta Markdown sanitizado con GFM. Los tres posts históricos se cargan en la base de datos con `npm run db:seed` usando `SEED_AUTHOR_EMAIL` o `ADMIN_EMAIL`. Componentes que necesitan `useSession` u otro hook de cliente van con
   `'use client'` arriba (`Navbar`, `AuthorCard`, `ComposeForm`,
   `CommentThread`, `InviteForm`); el resto son server components que
   consultan Prisma directo.
