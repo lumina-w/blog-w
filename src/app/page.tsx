@@ -7,9 +7,16 @@ import type { PostWithAuthor } from '@/types';
 // requeriría una DB alcanzable durante `npm run build`).
 export const dynamic = 'force-dynamic';
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ q?: string; category?: string }> }) {
+  const params = await searchParams;
+  const query = params.q?.trim();
+  const category = params.category;
   const posts = (await db.post.findMany({
-    where: { status: 'published' },
+    where: {
+      status: 'published',
+      ...(category ? { category } : {}),
+      ...(query ? { OR: [{ title: { contains: query, mode: 'insensitive' } }, { description: { contains: query, mode: 'insensitive' } }] } : {}),
+    },
     orderBy: { publishedAt: 'desc' },
     include: { author: { select: publicAuthorSelect } },
   })) as PostWithAuthor[];
@@ -30,6 +37,19 @@ export default async function HomePage() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
+        <form className="mb-8 flex flex-col gap-3 sm:flex-row" method="get">
+          <input name="q" defaultValue={query} placeholder="Buscar publicaciones" className="flex-1 rounded-lg border border-light bg-card p-3 text-sm text-text-primary" />
+          <select name="category" defaultValue={category ?? ''} className="rounded-lg border border-light bg-card p-3 text-sm text-text-primary">
+            <option value="">Todas las categorías</option>
+            <option value="desarrollo">Desarrollo</option>
+            <option value="saas">SaaS</option>
+            <option value="seguridad">Seguridad</option>
+            <option value="agroindustria">Agroindustria</option>
+            <option value="casos-estudio">Casos de estudio</option>
+            <option value="opinion">Opinión</option>
+          </select>
+          <button type="submit" className="btn-primary">Buscar</button>
+        </form>
         {posts.length === 0 ? (
           <div className="py-24 text-center">
             <p className="text-lg text-text-muted">Pronto habrá artículos aquí.</p>

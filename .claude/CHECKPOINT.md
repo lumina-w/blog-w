@@ -40,6 +40,13 @@
 - [x] README's "Última revisión" line now notes the shared agents workflows
       version (`agents v4.3.0`) alongside the date, so future version bumps
       of the shared workflows have a place to be reflected
+- [x] Vitest unit tests for utilities and comment moderation
+- [x] Persistent Prisma rate limiting for write endpoints
+- [x] Automatic comment moderation with an admin review queue
+- [x] Admin invitation generation UI and API
+- [x] Sanitized Markdown/GFM rendering for posts
+- [x] RSS feed, sitemap, search, category filters, reading progress and Vercel Analytics
+- [x] Brevo newsletter subscription endpoint and footer form
 
 ## What's Pending ⏳
 
@@ -63,8 +70,8 @@
       migrations on the production deploy, nothing to run by hand. Until then
       the production deploy fails at `prisma migrate deploy` (no `DIRECT_URL`).
       Previews no longer need these vars to build
-- [ ] Insert a real `Invitation` row (no admin UI for this yet, Phase 2) and
-      walk the invite-accept flow once in a browser
+- [ ] Insert a real `Invitation` row from `/admin/invitations` and walk the
+      invite-accept flow once in a browser
 - [ ] Re-enter the 3 posts that existed as Markdown on the Astro site
       (`welcome`, `terracore`, `forgotten-portal-pentesting-dockerlabs`) via
       `/admin/compose`
@@ -73,9 +80,7 @@
 - No password reset (MVP: invite-only + OAuth, no password exists at all)
 - No email verification step beyond the invite token itself
 - Comment moderation: none (auto-publish)
-- No rate limiting on API routes
-- No analytics
-- Post body renders as plain text (no Markdown/HTML parser yet)
+- Post body now renders sanitized Markdown/GFM; raw HTML is not trusted
 - The invite-acceptance form (`InviteForm` → server action) was verified by
   type-check and by seeding data directly in Postgres, but not through an
   actual browser submission — no Playwright in this project yet
