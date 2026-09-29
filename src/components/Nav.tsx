@@ -14,6 +14,7 @@ import {
 } from '@/components/icons';
 import { SearchOverlay } from '@/components/SearchOverlay';
 import { CATEGORIES } from '@/lib/categories';
+import { SITE } from '@/lib/site';
 
 export type NavUser = {
   name: string;
@@ -79,13 +80,17 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
     <>
       <header className={`nav ${scrolled ? 'scrolled' : ''}`}>
         <div className="container nav__inner">
-          <Link className="nav__brand" href="/" aria-label="Blog W, inicio">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/logo-mark.png" alt="" />
-            <span className="nav__wordmark">Lúmina W</span>
+          <div className="nav__brand">
+            <a className="nav__brand-link" href={SITE.mainSite} aria-label="Lúmina W, sitio principal">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/logo-mark.png" alt="" />
+              <span className="nav__wordmark">Lúmina W</span>
+            </a>
             <span className="nav__sep" />
-            <span className="nav__blogmark">Blog</span>
-          </Link>
+            <Link className="nav__blogmark" href="/" aria-label="Blog, inicio">
+              Blog
+            </Link>
+          </div>
           <nav className="nav__links" aria-label="Categorías">
             <Link className={`nav__link ${pathname === '/' ? 'active' : ''}`} href="/">
               Inicio

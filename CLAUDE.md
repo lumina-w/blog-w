@@ -309,6 +309,7 @@ resto de los correos usa `BREVO_SENDER_EMAIL`/`_NAME`. Home y categorías se pag
 formularios son client components; las páginas son server components que
 consultan Prisma directo (`src/lib/db.ts`, `src/lib/posts.ts`). El estado del
 lector (qué posts guardó o dio like) llega desde el layout al `ViewerProvider`.
+En el nav, "Lúmina W" lleva a `SITE.mainSite` (luminaw.co) y "Blog" al inicio del blog: son productos distintos.
 El nav, el footer y el `ViewerProvider` salen de la base en cada request
 (`export const dynamic = 'force-dynamic'` en `layout.tsx`).
 
