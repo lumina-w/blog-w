@@ -34,8 +34,8 @@ export function OAuthButtons({ providers, callbackUrl }: { providers: OAuthProvi
         })}
       </div>
       <span className="field__hint">
-        Al continuar aceptas los <Link href="/terminos">Términos</Link> y la{' '}
-        <Link href="/privacidad">Política de privacidad</Link>.
+        Al continuar aceptas los <Link href="/terms">Términos</Link> y la{' '}
+        <Link href="/privacy">Política de privacidad</Link>.
       </span>
     </>
   );

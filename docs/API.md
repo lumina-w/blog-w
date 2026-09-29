@@ -143,6 +143,9 @@ action, ver abajo).
 
 - Solo JPG, PNG, WebP y GIF; el tipo se comprueba por los primeros bytes.
 - Máximo 4 MB (`cover`, `inline`) o 2 MB (`avatar`).
+- JPG, PNG y WebP se corrigen por orientación, se limitan a 1920 px (`cover`),
+  1600 px (`inline`) o 512 px (`avatar`) y se guardan como WebP. Los GIF se
+  conservan para mantener su animación.
 - **201** `{ "url": "https://<proyecto>.supabase.co/storage/v1/object/public/<bucket>/<idUsuario>/<kind>/<uuid>.<ext>", "contentType" }`.
 - **400** falta el archivo o `kind` no válido; **413** muy pesada; **415** no es
   una imagen permitida; **503** Storage sin configurar; **502** Storage falló.
@@ -195,5 +198,5 @@ listan por qué hacen y quién puede.
 | `GET /feed.xml` | RSS con los 30 posts más recientes |
 | `GET /sitemap.xml` | Home, categorías, páginas legales, posts y autores |
 | `GET /robots.txt` | Bloquea `/api/`, `/admin`, `/me`, `/write`, `/notifications`, `/auth/`, `/search` |
-| `GET /?page=N&categoria=ID` | Home paginado y filtrado; 404 si `page` no existe |
-| `GET /category/{id}?page=N&orden=recientes\|populares\|lectura` | Categoría paginada y ordenada; 404 si `page` no existe |
+| `GET /?page=N&category=SLUG` | Home paginado y filtrado; 404 si `page` no existe |
+| `GET /category/{slug}?page=N&sort=recent\|popular\|long-read` | Categoría paginada y ordenada; 404 si `page` no existe |

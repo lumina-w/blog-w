@@ -19,7 +19,7 @@ const STATUS: Record<string, string> = {
   rejected: 'Devuelto',
 };
 
-type SearchParams = Promise<{ bienvenida?: string; enviado?: string }>;
+type SearchParams = Promise<{ welcome?: string; submitted?: string }>;
 
 export default async function MePage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
@@ -62,12 +62,12 @@ export default async function MePage({ searchParams }: { searchParams: SearchPar
 
       <section className="page-section">
         <div className="container">
-          {params.bienvenida && (
+          {params.welcome && (
             <div className="notice" style={{ marginBottom: '24px' }}>
               Tu cuenta está lista. Revisa tu usuario y completa tu perfil.
             </div>
           )}
-          {params.enviado && (
+          {params.submitted && (
             <div className="notice" style={{ marginBottom: '24px' }}>
               Tu post quedó en revisión. Te llega una notificación cuando la admin lo apruebe o lo devuelva.
             </div>

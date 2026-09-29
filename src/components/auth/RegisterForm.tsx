@@ -104,8 +104,8 @@ export function RegisterForm({ callbackUrl, invite }: Props) {
         {signingIn ? 'Entrando…' : pending ? 'Creando cuenta…' : 'Crear cuenta'}
       </button>
       <span className="field__hint">
-        Al crear tu cuenta aceptas los <Link href="/terminos">Términos</Link> y la{' '}
-        <Link href="/privacidad">Política de privacidad</Link>.
+        Al crear tu cuenta aceptas los <Link href="/terms">Términos</Link> y la{' '}
+        <Link href="/privacy">Política de privacidad</Link>.
       </span>
     </form>
   );

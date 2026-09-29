@@ -21,11 +21,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: SITE_URL, lastModified: new Date(), changeFrequency: 'weekly', priority: 1 },
     ...CATEGORIES.map((c) => ({
-      url: `${SITE_URL}/category/${c.id}`,
+      url: `${SITE_URL}/category/${c.slug}`,
       changeFrequency: 'weekly' as const,
       priority: 0.6,
     })),
-    ...['privacidad', 'terminos'].map((slug) => ({
+    ...['privacy', 'terms'].map((slug) => ({
       url: `${SITE_URL}/${slug}`,
       changeFrequency: 'yearly' as const,
       priority: 0.2,

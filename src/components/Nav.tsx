@@ -73,7 +73,7 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
 
   const closeSearch = useCallback(() => setSearchOpen(false), []);
   const logout = () => signOut({ callbackUrl: '/' });
-  const isCategory = (id: string) => pathname === `/category/${id}`;
+  const isCategory = (slug: string) => pathname === `/category/${slug}`;
 
   return (
     <>
@@ -91,7 +91,7 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
               Inicio
             </Link>
             {CATEGORIES.map((c) => (
-              <Link key={c.id} className={`nav__link ${isCategory(c.id) ? 'active' : ''}`} href={`/category/${c.id}`}>
+              <Link key={c.id} className={`nav__link ${isCategory(c.slug) ? 'active' : ''}`} href={`/category/${c.slug}`}>
                 {c.name}
               </Link>
             ))}
@@ -193,7 +193,7 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
                   Inicio
                 </Link>
                 {CATEGORIES.map((c) => (
-                  <Link key={c.id} href={`/category/${c.id}`} className={isCategory(c.id) ? 'active' : ''}>
+                  <Link key={c.id} href={`/category/${c.slug}`} className={isCategory(c.slug) ? 'active' : ''}>
                     {c.name}
                   </Link>
                 ))}

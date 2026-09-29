@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { apiUser, jsonError, rateLimitedResponse } from '@/lib/api';
+import { optimizeImage } from '@/lib/image-optimization';
 import { detectImageType, IMAGE_MIME, MAX_IMAGE_BYTES, parseImageKind } from '@/lib/image-type';
 import { LIMITS, rulesFor } from '@/lib/rate-limit';
 import { storageConfigured, uploadImage } from '@/lib/storage';
@@ -45,8 +46,9 @@ export async function POST(request: NextRequest) {
   if (!type) return jsonError('Solo se aceptan imágenes JPG, PNG, WebP o GIF.', 415);
 
   try {
-    const url = await uploadImage(user.id, kind, bytes, type);
-    return NextResponse.json({ url, contentType: IMAGE_MIME[type] }, { status: 201 });
+    const optimized = await optimizeImage(bytes, type, kind);
+    const url = await uploadImage(user.id, kind, optimized.bytes, optimized.type);
+    return NextResponse.json({ url, contentType: IMAGE_MIME[optimized.type] }, { status: 201 });
   } catch (error) {
     console.error('[upload] no se pudo subir la imagen', error);
     return jsonError('No pudimos guardar la imagen. Intenta de nuevo.', 502);

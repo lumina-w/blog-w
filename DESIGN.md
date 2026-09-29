@@ -86,7 +86,7 @@ Los héroes de home, categoría y artículo usan tamaños propios del prototipo.
 
 El filtro por categoría del home (`.filterbar .chip`) y el orden de las
 categorías son links (`<a class="chip">`), no botones: el estado vive en la URL
-(`?categoria=`, `?orden=`) para poder paginar en el server. Se ven igual; el chip
+(`?category=`, `?sort=`) para poder paginar en el server. Se ven igual; el chip
 activo lleva `aria-current`.
 
 Las pantallas que el prototipo no cubre (inicio de sesión, registro, verificar,
