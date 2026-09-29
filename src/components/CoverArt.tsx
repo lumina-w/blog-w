@@ -63,7 +63,13 @@ export function CoverArt({ cover, image, alt = '' }: Props) {
       <>
         <g stroke={stroke} strokeWidth="1" fill="none">
           {Array.from({ length: 10 }, (_, i) => (
-            <rect key={i} x={60 + i * 40} y={60 + i * 30} width={480 - i * 80} height={360 - i * 60} />
+            <rect
+              key={i}
+              x={60 + i * 40}
+              y={60 + i * 30}
+              width={Math.max(0, 480 - i * 80)}
+              height={Math.max(0, 360 - i * 60)}
+            />
           ))}
         </g>
         <rect x="240" y="200" width="120" height="80" fill={accent} />

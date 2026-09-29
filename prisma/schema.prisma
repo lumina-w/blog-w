@@ -33,6 +33,15 @@ model User {
   failedLoginCount Int       @default(0)
   lockedUntil      DateTime?
 
+  // Suspensión desde /admin: la cuenta no puede entrar ni actuar (getCurrentUser
+  // devuelve null), pero su contenido no se toca. `suspendedReason` es interno.
+  suspendedAt     DateTime?
+  suspendedReason String?
+  // Versión de sesión. El JWT guarda la vigente al iniciar sesión (`sv`); subir
+  // este número (cambio o restablecimiento de contraseña) invalida todos los
+  // tokens emitidos antes.
+  sessionVersion  Int       @default(0)
+
   // Campos del flujo de invitación anterior, sin uso: el token vive en
   // `Invitation`.
   inviteToken   String?   @unique
@@ -67,29 +76,32 @@ model Invitation {
 }
 
 model Post {
-  id          String     @id @default(cuid())
-  slug        String     @unique
-  title       String
-  description String
-  body        String // Markdown
-  cover       String? // URL de imagen; sin portada se usa el arte geométrico del diseño
-  category    String // ver CATEGORIES en src/lib/categories.ts
-  tags        String[]   @default([])
+  id                   String     @id @default(cuid())
+  slug                 String     @unique
+  title                String
+  description          String
+  body                 String // Markdown
+  cover                String? // URL de imagen; sin portada se usa el arte geométrico del diseño
+  category             String // ver CATEGORIES en src/lib/categories.ts
+  tags                 String[]   @default([])
   // draft: solo lo ve el autor. pending: esperando aprobación del admin.
   // published: público. rejected: devuelto al autor con `reviewNote`.
-  status      String     @default("draft")
-  featured    Boolean    @default(false)
-  reviewNote  String?
-  submittedAt DateTime?
-  reviewedAt  DateTime?
-  author      User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  authorId    String
-  comments    Comment[]
-  favorites   Favorite[]
-  likes       Like[]
-  createdAt   DateTime   @default(now())
-  publishedAt DateTime?
-  updatedAt   DateTime   @updatedAt
+  status               String     @default("draft")
+  featured             Boolean    @default(false)
+  reviewNote           String?
+  submittedAt          DateTime?
+  reviewedAt           DateTime?
+  // Envío del post a la lista de Brevo desde /admin: cuándo y qué campaña.
+  newsletterSentAt     DateTime?
+  newsletterCampaignId Int?
+  author               User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId             String
+  comments             Comment[]
+  favorites            Favorite[]
+  likes                Like[]
+  createdAt            DateTime   @default(now())
+  publishedAt          DateTime?
+  updatedAt            DateTime   @updatedAt
 
   @@index([authorId])
   @@index([status])

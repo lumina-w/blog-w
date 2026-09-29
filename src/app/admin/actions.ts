@@ -3,12 +3,18 @@
 import { revalidatePath } from 'next/cache';
 
 import type { FormState } from '@/app/auth/actions';
+import { newsletterConfigured, sendNewsletterCampaign, sendNewsletterTest } from '@/lib/brevo';
 import { notifyCommentPublished } from '@/lib/comments';
 import { db } from '@/lib/db';
+import { buildNewsletterHtml, forTestSend, newsletterNames } from '@/lib/newsletter';
 import { notify } from '@/lib/notify';
+import { checkRateLimits, LIMITS, rateLimitMessage, rulesFor } from '@/lib/rate-limit';
 import { getCurrentUser } from '@/lib/session';
+import { removeUserUploads } from '@/lib/storage';
 import { SITE_URL } from '@/lib/site';
+import { getCategory } from '@/lib/categories';
 import { hashToken, randomToken } from '@/lib/tokens';
+import { isAdminEmail } from '@/lib/auth';
 import { isValidEmail, normalizeEmail } from '@/lib/utils';
 
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -45,7 +51,10 @@ export async function rejectPost(postId: string, formData: FormData) {
   const post = await db.post.findUnique({ where: { id: postId } });
   if (!post || post.status !== 'pending') return;
 
-  const note = String(formData.get('note') ?? '').trim().slice(0, 1000) || null;
+  const note =
+    String(formData.get('note') ?? '')
+      .trim()
+      .slice(0, 1000) || null;
   await db.post.update({
     where: { id: postId },
     data: { status: 'rejected', reviewNote: note, reviewedAt: new Date() },
@@ -148,4 +157,125 @@ export async function revokeInvitation(invitationId: string) {
   await requireAdminAction();
   await db.invitation.deleteMany({ where: { id: invitationId, used: false } });
   revalidatePath('/admin');
+}
+
+/** Cuenta sobre la que la admin puede actuar: existe y no es la propia admin. */
+async function managedUser(userId: string, adminId: string) {
+  if (userId === adminId) return null;
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { id: true, email: true, username: true, suspendedAt: true },
+  });
+  return user && !isAdminEmail(user.email) ? user : null;
+}
+
+/** Suspende una cuenta: no puede entrar ni actuar, y sus sesiones abiertas dejan de valer. Su contenido no se toca. */
+export async function suspendUser(userId: string, formData: FormData) {
+  const admin = await requireAdminAction();
+  const user = await managedUser(userId, admin.id);
+  if (!user || user.suspendedAt) return;
+
+  const reason =
+    String(formData.get('reason') ?? '')
+      .trim()
+      .slice(0, 300) || null;
+  await db.user.update({
+    where: { id: user.id },
+    data: { suspendedAt: new Date(), suspendedReason: reason, sessionVersion: { increment: 1 } },
+  });
+  revalidatePath('/admin/users');
+}
+
+export async function reactivateUser(userId: string) {
+  const admin = await requireAdminAction();
+  const user = await managedUser(userId, admin.id);
+  if (!user?.suspendedAt) return;
+
+  await db.user.update({ where: { id: user.id }, data: { suspendedAt: null, suspendedReason: null } });
+  revalidatePath('/admin/users');
+}
+
+/**
+ * Elimina la cuenta y todo lo suyo (posts, comentarios, likes, guardados,
+ * seguidores, notificaciones e imágenes subidas). No se puede deshacer: exige
+ * escribir el usuario para confirmar.
+ */
+export async function deleteUser(userId: string, formData: FormData) {
+  const admin = await requireAdminAction();
+  const user = await managedUser(userId, admin.id);
+  if (!user) return;
+  if (
+    String(formData.get('confirm') ?? '')
+      .trim()
+      .replace(/^@/, '') !== user.username
+  )
+    return;
+
+  await removeUserUploads(user.id);
+  await db.user.delete({ where: { id: user.id } });
+  revalidatePath('/', 'layout');
+}
+
+/**
+ * Newsletter de un post publicado. `intent=test` manda una prueba al correo de
+ * la admin; `intent=send` crea la campaña en Brevo y la envía a toda la lista.
+ * Un post que ya se envió pide confirmar el reenvío.
+ */
+export async function sendNewsletterAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requireAdminAction();
+  if (!newsletterConfigured()) {
+    return { error: 'Falta configurar BREVO_API_KEY y BREVO_NEWSLETTER_LIST_ID.' };
+  }
+
+  const blocked = await checkRateLimits(rulesFor('newsletterSend', LIMITS.newsletterSend, { userId: admin.id }));
+  if (blocked) return { error: rateLimitMessage(blocked) };
+
+  const post = await db.post.findUnique({
+    where: { id: String(formData.get('postId') ?? '') },
+    include: { author: { select: { name: true } } },
+  });
+  if (!post || post.status !== 'published') return { error: 'Elige un post publicado.' };
+
+  const intent = formData.get('intent') === 'send' ? 'send' : 'test';
+  const note = String(formData.get('note') ?? '')
+    .trim()
+    .slice(0, 600);
+  const html = buildNewsletterHtml(
+    {
+      title: post.title,
+      excerpt: post.description,
+      url: `${SITE_URL}/posts/${post.slug}`,
+      authorName: post.author.name,
+      categoryName: getCategory(post.category)?.name ?? post.category,
+      coverUrl: post.cover,
+    },
+    note,
+  );
+  const { subject, campaignName } = newsletterNames(post.title);
+
+  try {
+    if (intent === 'test') {
+      await sendNewsletterTest(admin.email, subject, forTestSend(html, SITE_URL));
+      return { ok: true, message: `Te enviamos una prueba a ${admin.email}.` };
+    }
+
+    if (post.newsletterSentAt && formData.get('resend') !== 'on') {
+      return { error: 'Este post ya se envió a la lista. Marca "Enviar de nuevo" si quieres repetirlo.' };
+    }
+    const campaignId = await sendNewsletterCampaign({
+      name: campaignName,
+      subject,
+      previewText: post.description,
+      html,
+    });
+    await db.post.update({
+      where: { id: post.id },
+      data: { newsletterSentAt: new Date(), newsletterCampaignId: campaignId },
+    });
+    revalidatePath('/admin');
+    return { ok: true, message: `Campaña enviada a la lista (Brevo #${campaignId}).` };
+  } catch (error) {
+    console.error('[admin] envío de newsletter fallido', error);
+    return { error: 'Brevo no aceptó el envío. Revisa la API key, la lista y el remitente verificado.' };
+  }
 }

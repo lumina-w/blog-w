@@ -62,6 +62,12 @@ export function Footer({ authors }: { authors: AuthorSummary[] }) {
               <li>
                 <a href="/feed.xml">RSS</a>
               </li>
+              <li>
+                <Link href="/privacidad">Privacidad</Link>
+              </li>
+              <li>
+                <Link href="/terminos">Términos</Link>
+              </li>
             </ul>
           </div>
         </div>

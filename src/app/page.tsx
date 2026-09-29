@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 
 import { Byline } from '@/components/Byline';
 import { CoverArt } from '@/components/CoverArt';
@@ -6,15 +7,41 @@ import { HomeFeed } from '@/components/HomeFeed';
 import { IconArrowRight } from '@/components/icons';
 import { JsonLd } from '@/components/JsonLd';
 import { Newsletter } from '@/components/Newsletter';
-import { CATEGORIES } from '@/lib/categories';
+import { CATEGORIES, getCategory } from '@/lib/categories';
 import { fmtDateLong } from '@/lib/format';
-import { getPublishedAuthors, getPublishedPosts } from '@/lib/posts';
+import { paginate, parsePage } from '@/lib/pagination';
+import {
+  countPublishedPosts,
+  getCategoryCounts,
+  getFeaturedPost,
+  getPublishedAuthors,
+  getPublishedPosts,
+} from '@/lib/posts';
 import { SITE, SITE_URL } from '@/lib/site';
 
-export default async function HomePage() {
-  const [posts, authors] = await Promise.all([getPublishedPosts(), getPublishedAuthors()]);
-  const featured = posts.find((p) => p.featured) ?? posts[0];
-  const rest = featured ? posts.filter((p) => p.id !== featured.id) : [];
+type SearchParams = Promise<{ page?: string; categoria?: string }>;
+
+export default async function HomePage({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  const activeCat = getCategory(params.categoria ?? '')?.id ?? 'all';
+
+  const [featured, counts, authors] = await Promise.all([
+    getFeaturedPost(),
+    getCategoryCounts(),
+    getPublishedAuthors(),
+  ]);
+  const totalAll = Object.values(counts).reduce((sum, n) => sum + n, 0);
+
+  // El destacado encabeza la primera página; el resto del listado (filtrado y
+  // paginado en la base) no lo repite.
+  const where = {
+    ...(featured ? { id: { not: featured.id } } : {}),
+    ...(activeCat !== 'all' ? { category: activeCat } : {}),
+  };
+  const total = await countPublishedPosts(where);
+  const pageInfo = paginate(total, parsePage(params.page));
+  if (pageInfo.outOfRange) notFound();
+  const posts = await getPublishedPosts(where, { skip: pageInfo.skip, take: pageInfo.take });
 
   return (
     <>
@@ -45,9 +72,9 @@ export default async function HomePage() {
           </p>
           <div className="home-hero__bottom">
             <div className="home-hero__count">
-              {posts.length}
+              {totalAll}
               <small>
-                {posts.length === 1 ? 'post publicado' : 'posts publicados'} · {authors.length}{' '}
+                {totalAll === 1 ? 'post publicado' : 'posts publicados'} · {authors.length}{' '}
                 {authors.length === 1 ? 'autor' : 'autores'}
               </small>
             </div>
@@ -64,32 +91,42 @@ export default async function HomePage() {
 
       {featured ? (
         <>
-          <section className="featured">
-            <div className="featured__grid">
-              <Link className="featured__cover" href={`/posts/${featured.slug}`} aria-label={featured.title}>
-                <CoverArt cover={featured.coverArt} image={featured.cover} alt={featured.title} />
-              </Link>
-              <div className="featured__copy">
-                <div className="eyebrow-row" style={{ gap: '10px' }}>
-                  <span className="tag tag--solid">Destacado</span>
-                  <span className="meta">
-                    {fmtDateLong(featured.date)} · {featured.readMinutes} min
-                  </span>
-                </div>
-                <h2>
-                  <Link href={`/posts/${featured.slug}`}>{featured.title}</Link>
-                </h2>
-                <p className="featured__excerpt">{featured.excerpt}</p>
-                <div className="featured__byline">
-                  <Byline author={featured.author} size="lg" />
-                </div>
-                <Link className="featured__cta" href={`/posts/${featured.slug}`}>
-                  Leer el artículo <IconArrowRight size={14} stroke={2} />
+          {pageInfo.page === 1 && (
+            <section className="featured">
+              <div className="featured__grid">
+                <Link className="featured__cover" href={`/posts/${featured.slug}`} aria-label={featured.title}>
+                  <CoverArt cover={featured.coverArt} image={featured.cover} alt={featured.title} />
                 </Link>
+                <div className="featured__copy">
+                  <div className="eyebrow-row" style={{ gap: '10px' }}>
+                    <span className="tag tag--solid">Destacado</span>
+                    <span className="meta">
+                      {fmtDateLong(featured.date)} · {featured.readMinutes} min
+                    </span>
+                  </div>
+                  <h2>
+                    <Link href={`/posts/${featured.slug}`}>{featured.title}</Link>
+                  </h2>
+                  <p className="featured__excerpt">{featured.excerpt}</p>
+                  <div className="featured__byline">
+                    <Byline author={featured.author} size="lg" />
+                  </div>
+                  <Link className="featured__cta" href={`/posts/${featured.slug}`}>
+                    Leer el artículo <IconArrowRight size={14} stroke={2} />
+                  </Link>
+                </div>
               </div>
-            </div>
-          </section>
-          <HomeFeed all={posts} rest={rest} />
+            </section>
+          )}
+          <HomeFeed
+            posts={posts}
+            total={total}
+            counts={counts}
+            totalAll={totalAll}
+            activeCat={activeCat}
+            page={pageInfo.page}
+            totalPages={pageInfo.totalPages}
+          />
         </>
       ) : (
         <section className="section">

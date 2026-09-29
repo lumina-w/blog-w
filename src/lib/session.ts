@@ -15,17 +15,34 @@ export type CurrentUser = {
 
 /**
  * Usuario de la sesión leído de la base, no del JWT: los permisos (admin,
- * autoría) se deciden con datos frescos aunque el token tenga días.
+ * autoría) se deciden con datos frescos aunque el token tenga días. Una cuenta
+ * suspendida, o un token de una versión de sesión anterior (se sube al cambiar
+ * o restablecer la contraseña), cuenta como sin sesión.
  */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return null;
   const user = await db.user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, email: true, username: true, name: true, avatar: true },
+    select: {
+      id: true,
+      email: true,
+      username: true,
+      name: true,
+      avatar: true,
+      suspendedAt: true,
+      sessionVersion: true,
+    },
   });
-  if (!user) return null;
-  return { ...user, isAdmin: isAdminEmail(user.email) };
+  if (!user || user.suspendedAt || user.sessionVersion !== session.user.sv) return null;
+  return {
+    id: user.id,
+    email: user.email,
+    username: user.username,
+    name: user.name,
+    avatar: user.avatar,
+    isAdmin: isAdminEmail(user.email),
+  };
 }
 
 export async function requireUser(callbackUrl: string): Promise<CurrentUser> {

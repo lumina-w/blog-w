@@ -35,6 +35,14 @@ export function getCategory(id: string): Category | undefined {
   return CATEGORIES.find((c) => c.id === id);
 }
 
+/** Orden del listado de una categoría (`?orden=`); `recientes` es el de por defecto. */
+export const CATEGORY_SORTS = ['recientes', 'populares', 'lectura'] as const;
+export type CategorySort = (typeof CATEGORY_SORTS)[number];
+
+export function parseCategorySort(value: string | undefined): CategorySort {
+  return CATEGORY_SORTS.find((s) => s === value) ?? 'recientes';
+}
+
 export function isCategoryId(id: string): id is CategoryId {
   return CATEGORY_IDS.includes(id as CategoryId);
 }

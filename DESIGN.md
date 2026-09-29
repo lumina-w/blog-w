@@ -71,7 +71,7 @@ Los héroes de home, categoría y artículo usan tamaños propios del prototipo.
 | `Nav` | Client | Marca, categorías, búsqueda ⌘K, sesión (Iniciar sesión / Crear cuenta o Escribir, campana y menú de cuenta), menú móvil |
 | `Footer` | Server | Categorías, autores (los que tienen posts publicados), Lúmina W, contacto |
 | `PostCard`, `PostRow` | Client | Tarjeta del feed (la primera abarca 2 columnas) y fila del archivo |
-| `CoverArt` | Server | 12 artes SVG geométricos, o imagen real si el post tiene portada |
+| `CoverArt` | Server | 12 artes SVG geométricos, o imagen real si el post tiene portada. El arte `grid` limita a 0 los `<rect>` de tamaño negativo del prototipo (mismo dibujo, sin errores de consola) |
 | `Byline`, `Avatar` | Client / Server | Iniciales sobre círculo, o foto |
 | `MarkdownBody` | Server | Cuerpo del post en Markdown, sanitizado; `.prose` le da estilo |
 | `Toc`, `ReadingProgress` | Client | Tabla de contenidos con scrollspy y barra de progreso |
@@ -79,11 +79,19 @@ Los héroes de home, categoría y artículo usan tamaños propios del prototipo.
 | `Comments` | Client | Hilos anidados hasta 4 niveles, Markdown ligero; inicia sesión para escribir. Un comentario retenido por la moderación lleva la etiqueta `.status--pending` "En revisión" y solo lo ven su autora y la admin |
 | `Newsletter` | Client | Banda oscura al pie de home, artículo, categoría y perfil |
 | `SearchOverlay` | Client | ⌘K, resultados en vivo |
-| `PostEditor` | Client | Editor en Markdown con vista previa |
+| `PostEditor` | Client | Editor en Markdown con vista previa; sube la portada y las imágenes del cuerpo con `ImageUpload` |
+| `ImageUpload` | Client | Botón que sube una imagen a `/api/upload` (`.btn-secondary.btn-sm`, o `.chip` en la barra del editor) |
+| `Pagination` | Server | Anterior / Siguiente con links reales y "Página X de Y" (`.pagination`, `.btn-secondary.btn-sm`). No estaba en el diseño: usa las primitivas existentes |
+| `LegalPage` | Server | Encabezado `.section-hero` + `.prose.prose--legal` (columna de 760px, sin la letra capital del artículo) |
+
+El filtro por categoría del home (`.filterbar .chip`) y el orden de las
+categorías son links (`<a class="chip">`), no botones: el estado vive en la URL
+(`?categoria=`, `?orden=`) para poder paginar en el server. Se ven igual; el chip
+activo lleva `aria-current`.
 
 Las pantallas que el prototipo no cubre (inicio de sesión, registro, verificar,
-restablecer, editor, cuenta, notificaciones, panel admin) reutilizan las
-primitivas del design system: `.btn-primary`, `.btn-secondary`, `.input`,
+restablecer, editor, cuenta, notificaciones, panel admin y de usuarios, páginas
+legales) reutilizan las primitivas del design system: `.btn-primary`, `.btn-secondary`, `.input`,
 `.chip`, `.tag`, `.notice`, `.panel`, `.item`, `.status`. Van al final de
 `globals.css`, bajo "Añadidos a la implementación".
 

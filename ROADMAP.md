@@ -16,6 +16,12 @@
 - ✅ Unit tests (vitest) running in CI
 - ✅ Admin panel: approve/return posts, pick the featured post, generate invitations
 - ✅ Posts of the old Astro site migrated to the database (seed)
+- ✅ Image upload to Supabase Storage: post covers, images inside posts and profile photos (checked by file signature, 4 MB / 2 MB caps)
+- ✅ User management in `/admin/users`: search, suspend / reactivate, delete account with all its content
+- ✅ Newsletter send flow: a published post goes to the Brevo list from `/admin` (test send, confirmation, resend guard)
+- ✅ Pagination on the home and categories (12 per page, filter and sort live in the URL)
+- ✅ Privacy policy (`/privacidad`) and terms (`/terminos`)
+- ✅ Changing or resetting a password ends every other open session
 
 **Target:** 50–100 early users, weekly posts.
 
@@ -27,12 +33,13 @@
 
 | Feature | Priority | Effort | Owner |
 |---|---|---|---|
-| Post covers and avatars uploaded to Supabase Storage | High | Medium | Dev |
-| Newsletter send flow (Brevo campaign on publish) | Medium | Medium | Dev + Brevo |
+| Review of the privacy policy and terms text | High | Low | Valentina (+ legal advice) |
+| Real covers for the migrated posts (upload them from the editor) | Medium | Low | Valentina |
 | Related posts by tags | Low | Medium | Dev |
-| User management (suspend, delete account, change email) | Medium | Medium | Dev |
-| Privacy policy and terms pages | High | Low | Valentina |
-| Real covers for the migrated posts | Medium | Low | Valentina |
+| Delete own account and change email from `/me` | Medium | Medium | Dev |
+| Report a comment | Medium | Low | Dev |
+| Compress / resize images on upload; delete the old file when an image is replaced | Low | Medium | Dev |
+| Self-host the Fontshare fonts | Low | Low | Dev |
 
 **Target:** Better content discoverability, reader engagement metrics.
 
@@ -70,7 +77,6 @@
 
 - [ ] Dark mode
 - [ ] Multi-language (ES/EN)
-- [ ] User banning/moderation UI
 - [ ] Comment voting (up/downvote)
 - [ ] Hashtag system
 - [ ] Trending/popular posts

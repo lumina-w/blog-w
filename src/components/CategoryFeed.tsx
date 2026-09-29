@@ -1,40 +1,50 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useState } from 'react';
 
 import { IconGrid, IconList } from '@/components/icons';
+import { Pagination } from '@/components/Pagination';
 import { PostCard } from '@/components/PostCard';
 import { PostRow } from '@/components/PostRow';
+import type { CategorySort } from '@/lib/categories';
+import { pageHref } from '@/lib/pagination';
 import type { PostSummary } from '@/lib/posts';
 
-type Sort = 'recent' | 'popular' | 'read';
+const SORT_LABELS: { id: CategorySort; label: string }[] = [
+  { id: 'recientes', label: 'Recientes' },
+  { id: 'populares', label: 'Más leídos' },
+  { id: 'lectura', label: 'Lectura larga' },
+];
 
-export function CategoryFeed({ posts }: { posts: PostSummary[] }) {
+type Props = {
+  /** Posts de la página actual, ya ordenados por el server. */
+  posts: PostSummary[];
+  basePath: string;
+  sort: CategorySort;
+  page: number;
+  totalPages: number;
+};
+
+/** El orden y la página viven en la URL (links); la vista grid/lista es solo presentación. */
+export function CategoryFeed({ posts, basePath, sort, page, totalPages }: Props) {
   const [view, setView] = useState<'grid' | 'list'>('grid');
-  const [sort, setSort] = useState<Sort>('recent');
-
-  const sorted = useMemo(() => {
-    const arr = [...posts];
-    if (sort === 'recent') arr.sort((a, b) => b.date.localeCompare(a.date));
-    if (sort === 'popular') arr.sort((a, b) => b.likes - a.likes);
-    if (sort === 'read') arr.sort((a, b) => b.readMinutes - a.readMinutes);
-    return arr;
-  }, [posts, sort]);
 
   return (
     <>
       <div className="filterbar">
         <div className="container filterbar__inner">
           <span className="filterbar__label">Ordenar</span>
-          <button className={`chip ${sort === 'recent' ? 'active' : ''}`} onClick={() => setSort('recent')}>
-            Recientes
-          </button>
-          <button className={`chip ${sort === 'popular' ? 'active' : ''}`} onClick={() => setSort('popular')}>
-            Más leídos
-          </button>
-          <button className={`chip ${sort === 'read' ? 'active' : ''}`} onClick={() => setSort('read')}>
-            Lectura larga
-          </button>
+          {SORT_LABELS.map((s) => (
+            <Link
+              key={s.id}
+              className={`chip ${sort === s.id ? 'active' : ''}`}
+              href={pageHref(basePath, { orden: s.id === 'recientes' ? undefined : s.id }, 1)}
+              aria-current={sort === s.id ? 'true' : undefined}
+            >
+              {s.label}
+            </Link>
+          ))}
           <div className="filterbar__right">
             <button
               className={`chip ${view === 'grid' ? 'active' : ''}`}
@@ -58,21 +68,27 @@ export function CategoryFeed({ posts }: { posts: PostSummary[] }) {
 
       <section className="section">
         <div className="container">
-          {sorted.length === 0 ? (
+          {posts.length === 0 ? (
             <p className="empty">Todavía no hay posts en esta categoría.</p>
           ) : view === 'grid' ? (
             <div className="grid">
-              {sorted.map((p) => (
+              {posts.map((p) => (
                 <PostCard key={p.id} post={p} />
               ))}
             </div>
           ) : (
             <div className="post-list">
-              {sorted.map((p) => (
+              {posts.map((p) => (
                 <PostRow key={p.id} post={p} />
               ))}
             </div>
           )}
+          <Pagination
+            basePath={basePath}
+            params={{ orden: sort === 'recientes' ? undefined : sort }}
+            page={page}
+            totalPages={totalPages}
+          />
         </div>
       </section>
     </>

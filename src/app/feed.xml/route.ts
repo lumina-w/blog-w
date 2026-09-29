@@ -8,7 +8,7 @@ function xml(value: string): string {
 }
 
 export async function GET() {
-  const posts = (await getPublishedPosts()).slice(0, 30);
+  const posts = await getPublishedPosts({}, { take: 30 });
   const items = posts
     .map(
       (p) => `    <item>

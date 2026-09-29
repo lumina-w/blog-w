@@ -9,10 +9,12 @@ import {
   revokeInvitation,
   toggleFeatured,
 } from '@/app/admin/actions';
-import { InvitationForm, RejectForm } from '@/components/AdminForms';
+import { InvitationForm, NewsletterForm, RejectForm } from '@/components/AdminForms';
+import { newsletterConfigured } from '@/lib/brevo';
 import { getCategory } from '@/lib/categories';
 import { db } from '@/lib/db';
 import { fmtDate, fmtRelative } from '@/lib/format';
+import { newsletterSender } from '@/lib/senders';
 import { requireAdmin } from '@/lib/session';
 
 export const metadata: Metadata = { title: 'Panel de aprobación', robots: { index: false } };
@@ -41,6 +43,8 @@ export default async function AdminPage() {
     db.invitation.findMany({ orderBy: { createdAt: 'desc' }, take: 30 }),
   ]);
   const now = new Date();
+  const newsletterReady = newsletterConfigured();
+  const sender = newsletterSender();
 
   return (
     <>
@@ -65,6 +69,7 @@ export default async function AdminPage() {
             <span>
               <strong>{published.length}</strong> publicados
             </span>
+            <Link href="/admin/users">Gestionar usuarios →</Link>
           </div>
         </div>
       </section>
@@ -126,7 +131,10 @@ export default async function AdminPage() {
                 {pendingComments.map((c) => (
                   <div className="item" key={c.id}>
                     <div>
-                      <p className="item__note" style={{ marginTop: 0, whiteSpace: 'pre-wrap', color: 'var(--text-primary)' }}>
+                      <p
+                        className="item__note"
+                        style={{ marginTop: 0, whiteSpace: 'pre-wrap', color: 'var(--text-primary)' }}
+                      >
                         {c.body}
                       </p>
                       <div className="item__meta">
@@ -179,6 +187,7 @@ export default async function AdminPage() {
                         <span>{getCategory(p.category)?.name ?? p.category}</span>
                         <span>{p.author.name}</span>
                         <span>{p.publishedAt ? fmtDate(p.publishedAt) : ''}</span>
+                        {p.newsletterSentAt && <span>newsletter enviada {fmtDate(p.newsletterSentAt)}</span>}
                       </div>
                     </div>
                     <div className="item__actions">
@@ -191,6 +200,34 @@ export default async function AdminPage() {
                   </div>
                 ))}
               </div>
+            )}
+          </div>
+
+          <div className="panel" id="newsletter">
+            <div className="panel__head">
+              <h2>Newsletter</h2>
+              <span className="panel__count">{newsletterReady ? 'Brevo conectado' : 'Sin configurar'}</span>
+            </div>
+            {newsletterReady && (
+              <p className="field__hint" style={{ marginBottom: '12px' }}>
+                Sale desde {sender.name} &lt;{sender.email}&gt;.
+              </p>
+            )}
+            {!newsletterReady ? (
+              <p className="empty">
+                Define BREVO_API_KEY y BREVO_NEWSLETTER_LIST_ID en las variables de entorno para enviar posts a la
+                lista.
+              </p>
+            ) : published.length === 0 ? (
+              <p className="empty">Publica un post para poder enviarlo a la lista.</p>
+            ) : (
+              <NewsletterForm
+                posts={published.map((p) => ({
+                  id: p.id,
+                  title: p.title,
+                  sentAt: p.newsletterSentAt ? p.newsletterSentAt.toISOString() : null,
+                }))}
+              />
             )}
           </div>
 

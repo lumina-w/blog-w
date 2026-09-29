@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { apiUser, jsonError, rateLimitedResponse, readJson } from '@/lib/api';
-import { getPublishedPosts } from '@/lib/posts';
+import { paginate, parsePage } from '@/lib/pagination';
+import { countPublishedPosts, getPublishedPosts } from '@/lib/posts';
 import { parseAction, parsePostInput } from '@/lib/post-input';
 import { createPost } from '@/lib/post-write';
 import { LIMITS, rulesFor } from '@/lib/rate-limit';
 
-const PAGE_SIZE = 12;
-
+/** Posts publicados, 12 por página (`?page=`). El total va en `X-Total-Count`. */
 export async function GET(request: NextRequest) {
-  const page = Math.max(1, Number(request.nextUrl.searchParams.get('page')) || 1);
-  const posts = await getPublishedPosts();
-  return NextResponse.json(posts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE));
+  const total = await countPublishedPosts();
+  const { skip, take } = paginate(total, parsePage(request.nextUrl.searchParams.get('page') ?? undefined));
+  const posts = await getPublishedPosts({}, { skip, take });
+  return NextResponse.json(posts, { headers: { 'X-Total-Count': String(total) } });
 }
 
 /** Crea un post. Cualquier cuenta puede; solo admin publica sin revisión. */

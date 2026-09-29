@@ -75,6 +75,17 @@ export async function changePasswordAction(_prev: FormState, formData: FormData)
   const pwError = passwordError(next);
   if (pwError) return { error: pwError };
 
-  await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(next) } });
-  return { ok: true, message: record?.passwordHash ? 'Contraseña actualizada.' : 'Contraseña creada. Ya puedes entrar con tu correo.' };
+  const changed = Boolean(record?.passwordHash);
+  await db.user.update({
+    where: { id: user.id },
+    data: {
+      passwordHash: await hashPassword(next),
+      // Cambiar una contraseña existente cierra todas las sesiones abiertas
+      // (también esta): quien la tuviera robada pierde el acceso.
+      ...(changed ? { sessionVersion: { increment: 1 } } : {}),
+    },
+  });
+  return changed
+    ? { ok: true, message: 'Contraseña actualizada. Cerramos tus sesiones abiertas.', signOut: true }
+    : { ok: true, message: 'Contraseña creada. Ya puedes entrar con tu correo.' };
 }

@@ -24,6 +24,8 @@ export const LIMITS = {
   favorite: { perUser: [30, HOUR] },
   follow: { perUser: [30, HOUR] },
   post: { perUser: [20, HOUR] },
+  upload: { perUser: [30, HOUR] },
+  newsletterSend: { perUser: [5, HOUR] },
 } as const;
 
 /**
