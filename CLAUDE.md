@@ -109,9 +109,10 @@ Auto-merge is armed with the `PROMOTE_TOKEN` secret, not with the workflow's `GI
 
 ### Agentes
 
-- **Claude Code** (esta herramienta): hace el trabajo de implementación —
-  scaffolding, features, migraciones, fixes — siguiendo el flujo de ramas de
-  arriba. Corre `build` y `lint` antes de cada commit, nunca commitea en rojo.
+- **Claude Code** (esta herramienta): planea, decide y revisa, y pasa la
+  construcción repetitiva a Codex (ver "Reparto con Codex"), siguiendo el flujo
+  de ramas de arriba. Corre `build` y `lint` antes de cada commit, nunca
+  commitea en rojo.
 - **Claude Docs / otros conectores**: si se usan para documentación o
   reportes fuera del código, no tocan este repo directamente; cualquier
   contenido que deba vivir acá (este archivo, `README.md`, etc.) lo escribe
@@ -323,3 +324,13 @@ iconos) viven en `public/`.
   `main` dispara deploy a producción.
 - No corras comandos destructivos (`rm -rf`, `git reset --hard`, `git push
   --force`) sin confirmación explícita.
+
+## Reparto con Codex
+
+Claude se queda con entender el problema, planear, decidir la arquitectura y revisar lo que vuelve.
+
+La construcción repetitiva, los refactors grandes y los errores atorados pasan a Codex. Claude hace ese pase con el subagente `codex-rescue`, por su cuenta, sin esperar a que Valentina lo pida.
+
+Nada de lo que vuelve de Codex se da por bueno sin la revisión de Claude. Claude le cuenta a Valentina qué le pidió a Codex y qué volvió.
+
+Si Codex falla dos veces en la misma tarea, la tarea regresa a Claude. No se insiste una tercera vez.
