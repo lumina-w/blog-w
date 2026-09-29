@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import type { FormState } from '@/app/auth/actions';
 import { db } from '@/lib/db';
 import { hashPassword, passwordError, verifyPassword } from '@/lib/password';
+import { checkRateLimits, LIMITS, rateLimitMessage, rulesFor } from '@/lib/rate-limit';
 import { getCurrentUser } from '@/lib/session';
 import { isValidUsername, normalizeUsername } from '@/lib/utils';
 
@@ -60,6 +61,9 @@ export async function updateProfileAction(_prev: FormState, formData: FormData):
 export async function changePasswordAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await getCurrentUser();
   if (!user) return { error: 'Tu sesión expiró. Vuelve a iniciar sesión.' };
+
+  const blocked = await checkRateLimits(rulesFor('changePassword', LIMITS.changePassword, { userId: user.id }));
+  if (blocked) return { error: rateLimitMessage(blocked) };
 
   const current = String(formData.get('current') ?? '');
   const next = String(formData.get('password') ?? '');

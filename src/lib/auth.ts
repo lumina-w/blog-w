@@ -9,6 +9,7 @@ import type { OAuthConfig } from 'next-auth/providers/oauth';
 
 import { db } from '@/lib/db';
 import { verifyPassword } from '@/lib/password';
+import { checkRateLimits, clientIp, LIMITS, rulesFor } from '@/lib/rate-limit';
 import { normalizeEmail, normalizeUsername } from '@/lib/utils';
 
 const MAX_FAILED_LOGINS = 5;
@@ -163,10 +164,17 @@ export const authOptions: NextAuthOptions = {
         email: { label: 'Correo', type: 'email' },
         password: { label: 'Contraseña', type: 'password' },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         const email = normalizeEmail(credentials?.email ?? '');
         const password = credentials?.password ?? '';
         if (!email || !password) return null;
+
+        // El bloqueo por cuenta (abajo) frena a quien insiste con un correo; este
+        // frena a quien prueba muchas cuentas desde la misma conexión.
+        const ipBlocked = await checkRateLimits(
+          rulesFor('login', LIMITS.login, { ip: clientIp((req?.headers ?? {}) as Record<string, string>) }),
+        );
+        if (ipBlocked) throw new Error('RATE_LIMITED');
 
         const user = await db.user.findUnique({ where: { email } });
         if (user?.lockedUntil && user.lockedUntil > new Date()) throw new Error('LOCKED');

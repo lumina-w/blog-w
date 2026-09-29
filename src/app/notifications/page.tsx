@@ -16,6 +16,9 @@ const FALLBACK: Record<string, string> = {
   post_pending: 'Hay un post esperando revisión.',
   post_approved: 'Tu post fue aprobado.',
   post_rejected: 'Tu post fue devuelto.',
+  comment_pending: 'Hay un comentario esperando revisión.',
+  comment_approved: 'Tu comentario fue aprobado.',
+  comment_rejected: 'Tu comentario no se publicó.',
 };
 
 export default async function NotificationsPage() {

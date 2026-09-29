@@ -14,3 +14,6 @@ export const SITE = {
     { name: 'OKroot', href: 'https://okroot.co' },
   ],
 } as const;
+
+/** Imagen OG por defecto (1200x675): la de public/images/banners, reducida para que WhatsApp la acepte. */
+export const DEFAULT_OG_IMAGE = '/images/og-default.jpg';

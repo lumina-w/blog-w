@@ -60,7 +60,7 @@ export function Footer({ authors }: { authors: AuthorSummary[] }) {
                 </a>
               </li>
               <li>
-                <a href="/rss.xml">RSS</a>
+                <a href="/feed.xml">RSS</a>
               </li>
             </ul>
           </div>

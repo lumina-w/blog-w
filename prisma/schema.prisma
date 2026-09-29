@@ -97,20 +97,27 @@ model Post {
 }
 
 model Comment {
-  id        String    @id @default(cuid())
-  body      String
-  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
-  postId    String
-  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  authorId  String
-  parent    Comment?  @relation("replies", fields: [parentId], references: [id], onDelete: Cascade)
-  parentId  String?
-  replies   Comment[] @relation("replies")
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id               String    @id @default(cuid())
+  body             String
+  post             Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId           String
+  author           User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId         String
+  parent           Comment?  @relation("replies", fields: [parentId], references: [id], onDelete: Cascade)
+  parentId         String?
+  replies          Comment[] @relation("replies")
+  // published: visible para todos. pending: retenido por la moderación
+  // automática (src/lib/moderation.ts), lo ven solo su autora y la admin hasta
+  // que se aprueba. rejected: descartado, se conserva como registro.
+  status           String    @default("published")
+  moderationReason String?
+  moderatedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   @@index([postId])
   @@index([parentId])
+  @@index([status])
 }
 
 // Favorito = "Guardar" (icono de marcador en el diseño).
@@ -153,7 +160,8 @@ model Notification {
   id          String   @id @default(cuid())
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId      String
-  // reply, follow, favorite, like, post_pending, post_approved, post_rejected
+  // reply, follow, favorite, like, post_pending, post_approved, post_rejected,
+  // comment_pending, comment_approved, comment_rejected
   type        String
   referenceId String // id del comentario/follow/favorito/like/post
   // Texto y destino ya resueltos al crear la notificación, para listarlas
@@ -203,4 +211,13 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+// Contadores de la limitación de frecuencia (src/lib/rate-limit.ts). Una fila
+// por `key` (acción + usuario, correo o IP) con su ventana vigente.
+model RateLimit {
+  key       String   @id
+  count     Int      @default(0)
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
 }

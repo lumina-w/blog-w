@@ -31,6 +31,7 @@ npm install
 npx prisma migrate dev             # aplica el schema a tu base local
 npx prisma db seed                 # migra los 3 posts del sitio anterior (necesita ADMIN_EMAIL)
 npm run dev
+npm test                           # tests unitarios (vitest)
 ```
 
 Abre `localhost:3000`. Todas las páginas consultan la base (nav, footer), así
@@ -53,10 +54,12 @@ sacar cada valor. Resumen:
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth de Google |
 | `GITHUB_ID`, `GITHUB_SECRET` | OAuth de GitHub |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | OAuth de LinkedIn (ver [LinkedIn](#linkedin)) |
-| `ADMIN_EMAIL` | La cuenta admin: aprueba posts, genera invitaciones, autora de los posts migrados |
+| `ADMIN_EMAIL` | La cuenta admin: aprueba posts y comentarios, genera invitaciones, autora de los posts migrados |
 | `BREVO_API_KEY` | Correos transaccionales y newsletter |
 | `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Remitente de los correos (dominio verificado en Brevo) |
 | `BREVO_NEWSLETTER_LIST_ID` | Lista de Brevo donde caen las suscripciones a la newsletter |
+| `MODERATION_BLOCKED_TERMS`, `MODERATION_MAX_LINKS` | Reglas de la moderación automática de comentarios (por defecto `spam,scam` y 2 enlaces) |
+| `NEXT_PUBLIC_VERCEL_ANALYTICS` | `true` carga Vercel Web Analytics |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_STORAGE_BUCKET` | Storage de imágenes (sin uso en la UI todavía) |
 
 Un proveedor OAuth sin sus dos variables simplemente no aparece en el login.
@@ -67,6 +70,10 @@ disponible".
 arma sus propias variables (`POSTGRES_URL`, `POSTGRES_PRISMA_URL`, etc.), no
 `DATABASE_URL`/`DIRECT_URL`. Hay que agregar esas dos a mano en Vercel con los
 mismos valores (la pooled en `DATABASE_URL`, la directa en `DIRECT_URL`).
+
+`DATABASE_URL` va con `?pgbouncer=true`: el pooler de Supabase (puerto 6543)
+trabaja en modo transacción y Prisma necesita esa bandera para no fallar con
+prepared statements. La conexión directa (`DIRECT_URL`, puerto 5432) no la lleva.
 
 ## Auth
 
@@ -123,6 +130,41 @@ nuevas.
   home.
 - Estados: `draft`, `pending`, `published`, `rejected`.
 
+### Comentarios
+
+- Requieren cuenta. Máximo 2000 caracteres, Markdown ligero, sin HTML.
+- Moderación automática (`src/lib/moderation.ts`): un comentario con un término
+  bloqueado (palabra completa) o con más de 2 enlaces queda **retenido**
+  (`pending`). Solo lo ven su autora, con la etiqueta "En revisión", y la admin.
+  Los comentarios de la admin no se retienen.
+- La admin los aprueba o rechaza en `/admin#comentarios`. Al retener, aprobar o
+  rechazar hay notificación dentro del blog; al aprobar, además, sale el aviso
+  de respuesta (notificación y correo) que se había pospuesto.
+- No se puede responder a un comentario retenido.
+- Rechazar conserva el registro (`rejected`) pero no lo muestra a nadie.
+
+### Límites de frecuencia
+
+Contadores en la tabla `RateLimit` (`src/lib/rate-limit.ts`), una sentencia SQL
+atómica por llamada. Al pasarse, la API responde 429 con `Retry-After` y las
+pantallas muestran "Demasiados intentos. Vuelve a intentarlo en N minutos."
+
+| Acción | Límite |
+|---|---|
+| Registro | 15 por hora por IP, 3 por hora por correo (con invitación no aplica el de correo) |
+| Reenviar verificación, olvidé mi contraseña | 10 por hora por IP, 3 por hora por correo |
+| Iniciar sesión con contraseña | 30 por 15 minutos por IP (además del bloqueo de 15 minutos por cuenta tras 5 fallos) |
+| Cambiar contraseña | 10 por hora por cuenta |
+| Newsletter | 5 por hora por IP |
+| Búsqueda | 120 por minuto por IP |
+| Comentar | 10 por hora por cuenta |
+| Like | 60 por hora por cuenta |
+| Guardar, seguir | 30 por hora por cuenta |
+| Crear o editar posts | 20 por hora por cuenta |
+
+La IP sale de `x-forwarded-for`, que en Vercel pone la plataforma. Si la base
+falla, el limitador deja pasar y registra el error.
+
 ## Contenido migrado
 
 Los 3 posts del sitio anterior en Astro viven en `prisma/seed/posts/*.md` y
@@ -145,10 +187,15 @@ diseño. El campo "Portada" del editor acepta una URL `https://` o una ruta
 | `npm run build` | Build de producción (no toca la base) |
 | `npm run start` | Sirve el build de producción |
 | `npm run lint` | ESLint |
+| `npm test` | Tests unitarios (vitest) |
 | `npx prisma generate` | Regenera el cliente de Prisma tras tocar `schema.prisma` |
 | `npx prisma migrate dev --name <descripcion>` | Crea y aplica una migración en dev |
 | `npx prisma migrate deploy` | Aplica migraciones existentes sin crear una nueva |
 | `npx prisma db seed` | Migra los posts de `prisma/seed/posts` si la tabla está vacía |
+
+Los tests del limitador contra Postgres solo corren con
+`TEST_DATABASE_URL=postgresql://... npm test` (base con las migraciones
+aplicadas); sin esa variable se omiten, y en CI también.
 
 Vercel no usa `npm run build` para este proyecto: usa `vercel-build`. En
 producción (`VERCEL_ENV=production`, el deploy de `main`) corre
@@ -170,7 +217,8 @@ src/
 │   ├── notifications/           # notificaciones
 │   ├── admin/                   # aprobación, destacado, invitaciones
 │   ├── auth/                    # signin, register, verify, forgot, reset, invite
-│   ├── rss.xml/                 # feed RSS
+│   ├── feed.xml/                # feed RSS
+│   ├── sitemap.ts, robots.ts    # sitemap.xml y robots.txt dinámicos
 │   └── api/                     # API routes
 ├── components/                  # Nav, Footer, PostCard, CoverArt, MarkdownBody, article/*, auth/*
 ├── lib/                         # auth, session, posts, categories, brevo, tokens, password...
@@ -195,7 +243,7 @@ public/
 | `/api/auth/[...nextauth]` | GET, POST | NextAuth (credenciales, OAuth, sesión) |
 | `/api/posts` | GET, POST | Lista posts publicados (paginado) / crea un post |
 | `/api/posts/[id]` | PATCH, DELETE | Edita (solo el autor) / borra (autor o admin) |
-| `/api/comments` | POST | Crea un comentario o respuesta |
+| `/api/comments` | POST | Crea un comentario o respuesta (201 publicado, 202 retenido) |
 | `/api/comments/[id]` | DELETE | Borra un comentario (autor o admin) |
 | `/api/likes` | POST, DELETE | Me gusta |
 | `/api/favorites` | POST, DELETE | Guardar |
@@ -203,8 +251,19 @@ public/
 | `/api/search` | GET | Búsqueda por título, contenido, tags y autor |
 | `/api/newsletter` | POST | Suscribe un correo a la lista de Brevo |
 
-Todas las de escritura requieren sesión. Registro, verificación, perfil y el
-panel admin usan server actions (`src/app/**/actions.ts`).
+Todas las de escritura requieren sesión y tienen límite de frecuencia. Registro,
+verificación, perfil y el panel admin usan server actions
+(`src/app/**/actions.ts`).
+
+## SEO
+
+- `sitemap.xml` (home, categorías, posts publicados y autores), `robots.txt`
+  (bloquea API, cuenta, editor, panel y auth) y `feed.xml`, todos dinámicos.
+- Cada post lleva JSON-LD `BlogPosting`; el home, `Blog`. El JSON-LD escapa `<`
+  porque incluye texto de usuarios.
+- OG y Twitter card: la portada del post, o `public/images/og-default.jpg` (el
+  banner de `public/images/banners/banner-blog-w.png` reducido a 1200x675 y
+  ~80 KB, porque WhatsApp descarta previews de imágenes pesadas).
 
 ## Guía de desarrollo
 
@@ -240,6 +299,8 @@ ramas, commits y el checklist de PR están en [`CLAUDE.md`](CLAUDE.md#git).
 | El registro dice "No pudimos enviar el correo de verificación" | Falta `BREVO_API_KEY` o el remitente no está verificado en Brevo |
 | "Tu cuenta de ese proveedor no tiene el correo verificado" | El proveedor OAuth devolvió un correo sin verificar; se rechaza a propósito |
 | No aparece el botón de un proveedor | Faltan sus dos variables de entorno |
+| "Demasiados intentos" | Se alcanzó un límite de frecuencia (tabla de arriba). Para limpiarlo en desarrollo: `DELETE FROM "RateLimit";` |
+| Un comentario no aparece | Quedó retenido por la moderación: está en `/admin#comentarios` |
 | `/admin` redirige a `/` | El correo de la sesión no coincide con `ADMIN_EMAIL` |
 | Cambié `schema.prisma` y no se refleja | Falta `npx prisma generate` y `npx prisma migrate dev` |
 
@@ -251,4 +312,4 @@ Privado. Todos los derechos reservados por Lúmina W.
 
 [luminaw.co](https://luminaw.co) · contact@luminaw.co · [WhatsApp](https://wa.me/573108283088)
 
-Última revisión: 2026-09-27 (agents v4.3.0)
+Última revisión: 2026-09-29 (agents v4.3.0)

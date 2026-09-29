@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -12,6 +13,7 @@ import { Avatar } from '@/components/Avatar';
 import { Byline } from '@/components/Byline';
 import { CoverArt } from '@/components/CoverArt';
 import { IconArrowLeft, IconArrowRight, IconClock } from '@/components/icons';
+import { JsonLd } from '@/components/JsonLd';
 import { MarkdownBody } from '@/components/MarkdownBody';
 import { Newsletter } from '@/components/Newsletter';
 import { db, publicAuthorSelect } from '@/lib/db';
@@ -19,7 +21,7 @@ import { fmtDateLong, initials } from '@/lib/format';
 import { extractToc } from '@/lib/markdown';
 import { getPublishedPosts, summaryInclude, toSummary } from '@/lib/posts';
 import { getCurrentUser } from '@/lib/session';
-import { SITE_URL } from '@/lib/site';
+import { DEFAULT_OG_IMAGE, SITE, SITE_URL } from '@/lib/site';
 
 const STATUS_LABEL: Record<string, string> = {
   draft: 'Borrador: solo lo ves tú.',
@@ -33,13 +35,28 @@ const getPost = cache(async (slug: string) =>
     include: {
       ...summaryInclude,
       author: { select: publicAuthorSelect },
-      comments: {
-        include: { author: { select: { id: true, username: true, name: true, avatar: true } } },
-        orderBy: { createdAt: 'asc' },
-      },
     },
   }),
 );
+
+type CommentRow = Prisma.CommentGetPayload<{
+  include: { author: { select: { id: true; username: true; name: true; avatar: true } } };
+}>;
+
+/**
+ * Comentarios que ve quien mira: los publicados; además, la autora ve los suyos
+ * retenidos y la admin ve todos los retenidos (para tener contexto al aprobar).
+ */
+async function loadComments(postId: string, viewer: { id: string; isAdmin: boolean } | null): Promise<CommentRow[]> {
+  const visible: Prisma.CommentWhereInput[] = [{ status: 'published' }];
+  if (viewer?.isAdmin) visible.push({ status: 'pending' });
+  else if (viewer) visible.push({ status: 'pending', authorId: viewer.id });
+  return db.comment.findMany({
+    where: { postId, OR: visible },
+    include: { author: { select: { id: true, username: true, name: true, avatar: true } } },
+    orderBy: { createdAt: 'asc' },
+  });
+}
 
 type Params = Promise<{ slug: string }>;
 
@@ -49,19 +66,22 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return {
     title: post.title,
     description: post.description,
-    alternates: { canonical: `/posts/${post.slug}` },
+    // `alternates` del post reemplaza al del layout: se repite el feed.
+    alternates: { canonical: `/posts/${post.slug}`, types: { 'application/rss+xml': '/feed.xml' } },
     openGraph: {
       type: 'article',
       title: post.title,
       description: post.description,
       publishedTime: post.publishedAt?.toISOString(),
       authors: [post.author.name],
-      ...(post.cover && { images: [post.cover] }),
+      // El openGraph del post reemplaza al del layout, así que la imagen por
+      // defecto se repite aquí cuando no hay portada.
+      images: [post.cover ?? DEFAULT_OG_IMAGE],
     },
   };
 }
 
-function buildTree(flat: NonNullable<Awaited<ReturnType<typeof getPost>>>['comments']): CommentNode[] {
+function buildTree(flat: CommentRow[]): CommentNode[] {
   const nodes = new Map<string, CommentNode>();
   for (const c of flat) {
     nodes.set(c.id, {
@@ -69,6 +89,7 @@ function buildTree(flat: NonNullable<Awaited<ReturnType<typeof getPost>>>['comme
       body: c.body,
       createdAt: c.createdAt.toISOString(),
       parentId: c.parentId,
+      pending: c.status === 'pending',
       author: { ...c.author, initials: initials(c.author.name) },
       replies: [],
     });
@@ -88,6 +109,7 @@ export default async function PostPage({ params }: { params: Params }) {
   if (!post) notFound();
 
   const isPublished = post.status === 'published';
+  const comments = isPublished ? await loadComments(post.id, viewer) : [];
   // Borradores: solo el autor. En revisión o devueltos: autor y admin.
   const canPreview = viewer && (viewer.id === post.authorId || (viewer.isAdmin && post.status !== 'draft'));
   if (!isPublished && !canPreview) notFound();
@@ -109,6 +131,30 @@ export default async function PostPage({ params }: { params: Params }) {
 
   return (
     <article className="article">
+      {isPublished && (
+        <JsonLd
+          data={{
+            '@context': 'https://schema.org',
+            '@type': 'BlogPosting',
+            headline: post.title,
+            description: post.description,
+            inLanguage: 'es',
+            datePublished: (post.publishedAt ?? post.createdAt).toISOString(),
+            dateModified: post.updatedAt.toISOString(),
+            articleSection: summary.categoryName,
+            ...(post.tags.length > 0 && { keywords: post.tags.join(', ') }),
+            image: new URL(post.cover ?? DEFAULT_OG_IMAGE, SITE_URL).toString(),
+            mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+            author: { '@type': 'Person', name: post.author.name, url: `${SITE_URL}/profile/${post.author.username}` },
+            publisher: {
+              '@type': 'Organization',
+              name: SITE.brand,
+              url: SITE.mainSite,
+              logo: { '@type': 'ImageObject', url: `${SITE_URL}/brand/logo.webp` },
+            },
+          }}
+        />
+      )}
       <ReadingProgress />
       <div className="article__hero">
         <div className="container container--narrow">
@@ -224,7 +270,7 @@ export default async function PostPage({ params }: { params: Params }) {
         </div>
       </div>
 
-      {isPublished && <Comments postId={post.id} initial={buildTree(post.comments)} />}
+      {isPublished && <Comments postId={post.id} initial={buildTree(comments)} />}
 
       <Newsletter />
     </article>

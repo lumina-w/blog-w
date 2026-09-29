@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { apiUser, jsonError, readJson } from '@/lib/api';
+import { apiUser, jsonError, rateLimitedResponse, readJson } from '@/lib/api';
 import { db } from '@/lib/db';
-import { parseAction, parsePostInput, updatePost } from '@/lib/post-write';
+import { parseAction, parsePostInput } from '@/lib/post-input';
+import { updatePost } from '@/lib/post-write';
+import { LIMITS, rulesFor } from '@/lib/rate-limit';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -14,6 +16,9 @@ type Params = { params: Promise<{ id: string }> };
 export async function PATCH(request: NextRequest, { params }: Params) {
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
+  // Misma llave que la creación: crear y editar comparten el cupo.
+  const limited = await rateLimitedResponse(rulesFor('post', LIMITS.post, { userId: user.id }));
+  if (limited) return limited;
 
   const { id } = await params;
   const existing = await db.post.findUnique({

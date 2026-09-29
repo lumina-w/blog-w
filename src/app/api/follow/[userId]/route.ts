@@ -1,15 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { apiUser, jsonError } from '@/lib/api';
+import { apiUser, jsonError, rateLimitedResponse } from '@/lib/api';
 import { sendFollowNotification } from '@/lib/brevo';
 import { db } from '@/lib/db';
 import { notify } from '@/lib/notify';
+import { LIMITS, rulesFor } from '@/lib/rate-limit';
 
 type Params = { params: Promise<{ userId: string }> };
 
 export async function POST(_request: NextRequest, { params }: Params) {
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
+  const limited = await rateLimitedResponse(rulesFor('follow', LIMITS.follow, { userId: user.id }));
+  if (limited) return limited;
 
   const { userId } = await params;
   if (userId === user.id) return jsonError('No puedes seguir tu propia cuenta.', 400);

@@ -8,6 +8,7 @@ import { Avatar } from '@/components/Avatar';
 import { IconArrowRight } from '@/components/icons';
 import { CommentMarkdown } from '@/components/CommentMarkdown';
 import { useViewer } from '@/components/ViewerProvider';
+import { MAX_COMMENT_LENGTH } from '@/lib/constants';
 import { fmtRelative } from '@/lib/format';
 
 export type CommentNode = {
@@ -15,14 +16,17 @@ export type CommentNode = {
   body: string;
   createdAt: string;
   parentId: string | null;
+  /** Retenido por la moderación: solo lo ven su autora y la admin. */
+  pending?: boolean;
   author: { id: string; username: string; name: string; avatar: string | null; initials: string };
   replies: CommentNode[];
 };
 
 type Props = { postId: string; initial: CommentNode[] };
 
+/** Cuenta solo los publicados: los retenidos no son respuestas todavía. */
 function countAll(nodes: CommentNode[]): number {
-  return nodes.reduce((sum, n) => sum + 1 + countAll(n.replies), 0);
+  return nodes.reduce((sum, n) => sum + (n.pending ? 0 : 1) + countAll(n.replies), 0);
 }
 
 function insert(nodes: CommentNode[], comment: CommentNode): CommentNode[] {
@@ -52,12 +56,14 @@ function CommentForm({
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const [held, setHeld] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!draft.trim()) return;
     setPending(true);
     setError('');
+    setHeld(false);
     const res = await fetch('/api/comments', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -69,7 +75,9 @@ function CommentForm({
       setError(data?.error ?? 'No pudimos publicar el comentario. Intenta de nuevo.');
       return;
     }
-    onCreated((await res.json()) as CommentNode);
+    const created = (await res.json()) as CommentNode;
+    setHeld(Boolean(created.pending));
+    onCreated(created);
     setDraft('');
   }
 
@@ -79,12 +87,17 @@ function CommentForm({
         placeholder={compact ? 'Escribe tu respuesta.' : 'Escribe tu respuesta. Markdown ligero soportado.'}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
-        maxLength={5000}
+        maxLength={MAX_COMMENT_LENGTH}
         aria-label="Comentario"
       />
       {error && (
         <div className="notice notice--error" role="alert">
           {error}
+        </div>
+      )}
+      {held && (
+        <div className="notice" role="status">
+          Tu comentario quedó en revisión. Se publica cuando la admin lo apruebe y te avisamos en tus notificaciones.
         </div>
       )}
       <div className="comments__form-row">
@@ -131,13 +144,14 @@ export function Comments({ postId, initial }: Props) {
               {c.author.name}
             </Link>
             <span className="comment__time">{fmtRelative(c.createdAt)}</span>
+            {c.pending && <span className="status status--pending">En revisión</span>}
           </div>
           <div className="comment__text">
             <CommentMarkdown source={c.body} />
           </div>
           {viewer.loggedIn && (
             <div className="comment__actions">
-              {depth < 3 && (
+              {depth < 3 && !c.pending && (
                 <button type="button" className="comment__action" onClick={() => setReplyTo(c.id)}>
                   Responder
                 </button>
