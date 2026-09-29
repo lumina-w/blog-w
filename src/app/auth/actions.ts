@@ -3,6 +3,8 @@
 import { sendPasswordResetEmail, sendVerificationEmail } from '@/lib/brevo';
 import { db } from '@/lib/db';
 import { hashPassword, passwordError, verifyPassword } from '@/lib/password';
+import { checkRateLimits, LIMITS, rateLimitMessage, rulesFor } from '@/lib/rate-limit';
+import { getRequestIp } from '@/lib/request-ip';
 import { consumeToken, hashToken, issueToken, peekToken } from '@/lib/tokens';
 import { isValidEmail, isValidUsername, normalizeEmail, normalizeUsername } from '@/lib/utils';
 
@@ -19,6 +21,15 @@ const GENERIC_SENT =
 
 function field(formData: FormData, name: string): string {
   return String(formData.get(name) ?? '').trim();
+}
+
+/** Mensaje de "demasiados intentos" si la IP o el correo pasaron su límite, o null. */
+async function limitedMessage(action: keyof typeof LIMITS, email: string | null): Promise<string | null> {
+  const spec = LIMITS[action] as { perIp?: readonly [number, number]; perEmail?: readonly [number, number] };
+  const blocked = await checkRateLimits(
+    rulesFor(action, spec, { ip: await getRequestIp(), email: email ?? undefined }),
+  );
+  return blocked ? rateLimitMessage(blocked) : null;
 }
 
 async function findValidInvitation(token: string) {
@@ -45,6 +56,11 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
 
   const email = invitation ? invitation.email : normalizeEmail(field(formData, 'email'));
 
+  // Solo el límite por IP hasta validar el formato: el de correo no debe
+  // crecer con basura que ni siquiera es un correo.
+  const ipLimited = await limitedMessage('register', null);
+  if (ipLimited) return { error: ipLimited };
+
   if (!name) return { error: 'Escribe tu nombre.' };
   if (!isValidUsername(username)) {
     return { error: 'El usuario debe tener entre 3 y 20 caracteres: minúsculas, números y guiones.' };
@@ -52,6 +68,13 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
   if (!isValidEmail(email)) return { error: 'Escribe un correo válido.' };
   const pwError = passwordError(password);
   if (pwError) return { error: pwError };
+
+  if (!invitation) {
+    // Sin invitación se manda un correo de verificación: se limita por
+    // destinatario para que el formulario no sirva para inundar un buzón.
+    const emailLimited = await limitedMessage('register', email);
+    if (emailLimited) return { error: emailLimited };
+  }
 
   const existing = await db.user.findUnique({ where: { email } });
   const usernameOwner = await db.user.findUnique({ where: { username }, select: { id: true } });
@@ -117,6 +140,9 @@ export async function verifyEmailAction(_prev: FormState, formData: FormData): P
 export async function resendVerificationAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const email = normalizeEmail(field(formData, 'email'));
   if (isValidEmail(email)) {
+    // El límite no depende de si la cuenta existe: no revela nada.
+    const limited = await limitedMessage('resendVerification', email);
+    if (limited) return { error: limited };
     const user = await db.user.findUnique({ where: { email } });
     if (user && !user.emailVerified && user.passwordHash) {
       try {
@@ -132,6 +158,9 @@ export async function resendVerificationAction(_prev: FormState, formData: FormD
 export async function forgotPasswordAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const email = normalizeEmail(field(formData, 'email'));
   if (!isValidEmail(email)) return { error: 'Escribe un correo válido.' };
+
+  const limited = await limitedMessage('forgotPassword', email);
+  if (limited) return { error: limited };
 
   const user = await db.user.findUnique({ where: { email }, select: { id: true } });
   if (user) {

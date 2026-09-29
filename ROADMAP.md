@@ -11,7 +11,9 @@
 - ✅ Comments (nested threads, reply)
 - ✅ User profiles (public, follow, bio)
 - ✅ In-blog notifications (replies, likes, saves, follows, approval status)
-- ✅ Search (⌘K + /search), categories, RSS, newsletter signup (Brevo list)
+- ✅ Search (⌘K + /search), categories, RSS (`/feed.xml`), sitemap, robots, JSON-LD, newsletter signup (Brevo list)
+- ✅ Comment moderation (automatic hold + queue in /admin) and rate limiting on every write and email-sending action
+- ✅ Unit tests (vitest) running in CI
 - ✅ Admin panel: approve/return posts, pick the featured post, generate invitations
 - ✅ Posts of the old Astro site migrated to the database (seed)
 
@@ -26,10 +28,10 @@
 | Feature | Priority | Effort | Owner |
 |---|---|---|---|
 | Post covers and avatars uploaded to Supabase Storage | High | Medium | Dev |
-| Rate limiting on sign-up, reset and comments | High | Low | Dev |
 | Newsletter send flow (Brevo campaign on publish) | Medium | Medium | Dev + Brevo |
 | Related posts by tags | Low | Medium | Dev |
-| Comment moderation UI | Medium | Medium | Dev |
+| User management (suspend, delete account, change email) | Medium | Medium | Dev |
+| Privacy policy and terms pages | High | Low | Valentina |
 | Real covers for the migrated posts | Medium | Low | Valentina |
 
 **Target:** Better content discoverability, reader engagement metrics.
@@ -84,7 +86,7 @@
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Low engagement post-launch | High | Seeding content, community outreach |
-| Spam/toxicity in comments | Medium | Only signed-in accounts comment; moderation UI in Phase 2 |
+| Spam/toxicity in comments | Medium | Only signed-in accounts comment; automatic hold + admin queue; rate limits |
 | Supabase capacity | Low | Monitor usage, scale plan if needed |
 | Auth issues (OAuth token rotation) | Medium | Regular testing; OAuth only accepts provider-verified emails, which is what makes `allowDangerousEmailAccountLinking` safe |
 

@@ -10,6 +10,7 @@ import { FormNotice } from '@/components/auth/FormNotice';
 const ERRORS: Record<string, string> = {
   CredentialsSignin: 'Correo o contraseña incorrectos.',
   LOCKED: 'Demasiados intentos fallidos. Espera 15 minutos o restablece tu contraseña.',
+  RATE_LIMITED: 'Demasiados intentos desde tu conexión. Espera unos minutos e inténtalo de nuevo.',
   EMAIL_NOT_VERIFIED: 'Tu correo todavía no está verificado. Abre el link que te enviamos.',
   AccessDenied: 'Tu cuenta de ese proveedor no tiene el correo verificado. Verifícalo allá o entra con otro método.',
   OAuthAccountNotLinked: 'Ese correo ya está vinculado a otro método de inicio de sesión.',

@@ -1,7 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-import { approvePost, rejectPost, revokeInvitation, toggleFeatured } from '@/app/admin/actions';
+import {
+  approveComment,
+  approvePost,
+  rejectComment,
+  rejectPost,
+  revokeInvitation,
+  toggleFeatured,
+} from '@/app/admin/actions';
 import { InvitationForm, RejectForm } from '@/components/AdminForms';
 import { getCategory } from '@/lib/categories';
 import { db } from '@/lib/db';
@@ -12,11 +19,19 @@ export const metadata: Metadata = { title: 'Panel de aprobación', robots: { ind
 
 export default async function AdminPage() {
   await requireAdmin();
-  const [pending, published, invitations] = await Promise.all([
+  const [pending, pendingComments, published, invitations] = await Promise.all([
     db.post.findMany({
       where: { status: 'pending' },
       orderBy: { submittedAt: 'asc' },
       include: { author: { select: { name: true, username: true } } },
+    }),
+    db.comment.findMany({
+      where: { status: 'pending' },
+      orderBy: { createdAt: 'asc' },
+      include: {
+        author: { select: { name: true, username: true } },
+        post: { select: { title: true, slug: true } },
+      },
     }),
     db.post.findMany({
       where: { status: 'published' },
@@ -42,6 +57,10 @@ export default async function AdminPage() {
           <div className="section-hero__meta">
             <span>
               <strong>{pending.length}</strong> en revisión
+            </span>
+            <span>
+              <strong>{pendingComments.length}</strong> {pendingComments.length === 1 ? 'comentario' : 'comentarios'} en
+              revisión
             </span>
             <span>
               <strong>{published.length}</strong> publicados
@@ -88,6 +107,51 @@ export default async function AdminPage() {
                         </button>
                       </form>
                       <RejectForm action={rejectPost.bind(null, p.id)} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="panel" id="comentarios">
+            <div className="panel__head">
+              <h2>Comentarios en revisión</h2>
+              <span className="panel__count">{pendingComments.length}</span>
+            </div>
+            {pendingComments.length === 0 ? (
+              <p className="empty">No hay comentarios retenidos.</p>
+            ) : (
+              <div className="item-list">
+                {pendingComments.map((c) => (
+                  <div className="item" key={c.id}>
+                    <div>
+                      <p className="item__note" style={{ marginTop: 0, whiteSpace: 'pre-wrap', color: 'var(--text-primary)' }}>
+                        {c.body}
+                      </p>
+                      <div className="item__meta">
+                        <span className="status status--pending">Retenido</span>
+                        {c.moderationReason && <span>{c.moderationReason}</span>}
+                        <span>
+                          por <Link href={`/profile/${c.author.username}`}>{c.author.name}</Link>
+                        </span>
+                        <span>
+                          en <Link href={`/posts/${c.post.slug}#comentarios`}>{c.post.title}</Link>
+                        </span>
+                        <span>{fmtRelative(c.createdAt, now)}</span>
+                      </div>
+                    </div>
+                    <div className="item__actions">
+                      <form action={approveComment.bind(null, c.id)}>
+                        <button type="submit" className="btn-primary btn-sm">
+                          Aprobar
+                        </button>
+                      </form>
+                      <form action={rejectComment.bind(null, c.id)}>
+                        <button type="submit" className="btn-secondary btn-sm">
+                          Rechazar
+                        </button>
+                      </form>
                     </div>
                   </div>
                 ))}

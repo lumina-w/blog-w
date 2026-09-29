@@ -36,7 +36,7 @@ export type PostSummary = {
 
 export const summaryInclude = {
   author: { select: publicAuthorSelect },
-  _count: { select: { likes: true, comments: true } },
+  _count: { select: { likes: true, comments: { where: { status: 'published' } } } },
 } satisfies Prisma.PostInclude;
 
 type PostWithCounts = Prisma.PostGetPayload<{ include: typeof summaryInclude }>;

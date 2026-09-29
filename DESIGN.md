@@ -76,7 +76,7 @@ Los héroes de home, categoría y artículo usan tamaños propios del prototipo.
 | `MarkdownBody` | Server | Cuerpo del post en Markdown, sanitizado; `.prose` le da estilo |
 | `Toc`, `ReadingProgress` | Client | Tabla de contenidos con scrollspy y barra de progreso |
 | `ArticleActions`, `ShareCard` | Client | Like, guardar, compartir (WhatsApp, Facebook, X, LinkedIn, Instagram vía menú nativo, copiar) |
-| `Comments` | Client | Hilos anidados hasta 4 niveles, Markdown ligero; inicia sesión para escribir |
+| `Comments` | Client | Hilos anidados hasta 4 niveles, Markdown ligero; inicia sesión para escribir. Un comentario retenido por la moderación lleva la etiqueta `.status--pending` "En revisión" y solo lo ven su autora y la admin |
 | `Newsletter` | Client | Banda oscura al pie de home, artículo, categoría y perfil |
 | `SearchOverlay` | Client | ⌘K, resultados en vivo |
 | `PostEditor` | Client | Editor en Markdown con vista previa |

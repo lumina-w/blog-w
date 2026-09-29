@@ -4,10 +4,12 @@ import { Byline } from '@/components/Byline';
 import { CoverArt } from '@/components/CoverArt';
 import { HomeFeed } from '@/components/HomeFeed';
 import { IconArrowRight } from '@/components/icons';
+import { JsonLd } from '@/components/JsonLd';
 import { Newsletter } from '@/components/Newsletter';
 import { CATEGORIES } from '@/lib/categories';
 import { fmtDateLong } from '@/lib/format';
 import { getPublishedAuthors, getPublishedPosts } from '@/lib/posts';
+import { SITE, SITE_URL } from '@/lib/site';
 
 export default async function HomePage() {
   const [posts, authors] = await Promise.all([getPublishedPosts(), getPublishedAuthors()]);
@@ -16,6 +18,17 @@ export default async function HomePage() {
 
   return (
     <>
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'Blog',
+          name: `${SITE.name} · ${SITE.brand}`,
+          description: SITE.description,
+          url: SITE_URL,
+          inLanguage: 'es',
+          publisher: { '@type': 'Organization', name: SITE.brand, url: SITE.mainSite },
+        }}
+      />
       <section className="home-hero">
         <div className="container home-hero__inner">
           <div className="home-hero__kicker">

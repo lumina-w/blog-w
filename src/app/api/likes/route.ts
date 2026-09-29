@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { apiUser, jsonError, readJson } from '@/lib/api';
+import { apiUser, jsonError, rateLimitedResponse, readJson } from '@/lib/api';
 import { db } from '@/lib/db';
 import { notify } from '@/lib/notify';
+import { LIMITS, rulesFor } from '@/lib/rate-limit';
 
 export async function POST(request: NextRequest) {
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
+  const limited = await rateLimitedResponse(rulesFor('like', LIMITS.like, { userId: user.id }));
+  if (limited) return limited;
 
   const { postId } = await readJson<{ postId: string }>(request);
   if (typeof postId !== 'string') return jsonError('Falta el post.', 400);

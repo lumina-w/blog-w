@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { apiUser, jsonError, readJson } from '@/lib/api';
+import { apiUser, jsonError, rateLimitedResponse, readJson } from '@/lib/api';
 import { getPublishedPosts } from '@/lib/posts';
-import { createPost, parseAction, parsePostInput } from '@/lib/post-write';
+import { parseAction, parsePostInput } from '@/lib/post-input';
+import { createPost } from '@/lib/post-write';
+import { LIMITS, rulesFor } from '@/lib/rate-limit';
 
 const PAGE_SIZE = 12;
 
@@ -16,6 +18,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
+  const limited = await rateLimitedResponse(rulesFor('post', LIMITS.post, { userId: user.id }));
+  if (limited) return limited;
 
   const raw = await readJson<Record<string, unknown>>(request);
   const action = parseAction(raw.action, user);

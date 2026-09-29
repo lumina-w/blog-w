@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 
 import type { FormState } from '@/app/auth/actions';
+import { notifyCommentPublished } from '@/lib/comments';
 import { db } from '@/lib/db';
 import { notify } from '@/lib/notify';
 import { getCurrentUser } from '@/lib/session';
@@ -58,6 +59,51 @@ export async function rejectPost(postId: string, formData: FormData) {
     link: `/write/${post.id}`,
   });
   revalidatePath('/admin');
+}
+
+export async function approveComment(commentId: string) {
+  const admin = await requireAdminAction();
+  const comment = await db.comment.findUnique({
+    where: { id: commentId },
+    include: { post: { select: { title: true, slug: true } }, parent: { select: { status: true } } },
+  });
+  if (!comment || comment.status !== 'pending') return;
+  // Una respuesta no se publica bajo un comentario que no está publicado.
+  if (comment.parent && comment.parent.status !== 'published') return;
+
+  await db.comment.update({ where: { id: commentId }, data: { status: 'published', moderatedAt: new Date() } });
+  await notifyCommentPublished(commentId);
+  await notify({
+    userIds: [comment.authorId],
+    actorId: admin.id,
+    type: 'comment_approved',
+    referenceId: comment.id,
+    message: `Tu comentario en “${comment.post.title}” fue aprobado y ya está publicado.`,
+    link: `/posts/${comment.post.slug}#comentarios`,
+  });
+  revalidatePath('/admin');
+  revalidatePath(`/posts/${comment.post.slug}`);
+}
+
+export async function rejectComment(commentId: string) {
+  const admin = await requireAdminAction();
+  const comment = await db.comment.findUnique({
+    where: { id: commentId },
+    include: { post: { select: { title: true, slug: true } } },
+  });
+  if (!comment || comment.status !== 'pending') return;
+
+  await db.comment.update({ where: { id: commentId }, data: { status: 'rejected', moderatedAt: new Date() } });
+  await notify({
+    userIds: [comment.authorId],
+    actorId: admin.id,
+    type: 'comment_rejected',
+    referenceId: comment.id,
+    message: `Tu comentario en “${comment.post.title}” no se publicó.`,
+    link: `/posts/${comment.post.slug}`,
+  });
+  revalidatePath('/admin');
+  revalidatePath(`/posts/${comment.post.slug}`);
 }
 
 export async function toggleFeatured(postId: string) {

@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/next';
 import type { Metadata } from 'next';
 
 import { Footer } from '@/components/Footer';
@@ -7,7 +8,7 @@ import { db } from '@/lib/db';
 import { initials } from '@/lib/format';
 import { getPublishedAuthors, getViewerState } from '@/lib/posts';
 import { getCurrentUser } from '@/lib/session';
-import { SITE, SITE_URL } from '@/lib/site';
+import { DEFAULT_OG_IMAGE, SITE, SITE_URL } from '@/lib/site';
 
 import '@/styles/globals.css';
 
@@ -24,8 +25,14 @@ export const metadata: Metadata = {
   description: SITE.description,
   metadataBase: new URL(SITE_URL),
   icons: { icon: '/brand/logo.ico' },
-  alternates: { types: { 'application/rss+xml': '/rss.xml' } },
-  openGraph: { siteName: `${SITE.name} · ${SITE.brand}`, locale: 'es_CO', type: 'website' },
+  alternates: { types: { 'application/rss+xml': '/feed.xml' } },
+  openGraph: {
+    siteName: `${SITE.name} · ${SITE.brand}`,
+    locale: 'es_CO',
+    type: 'website',
+    images: [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 675, alt: `${SITE.name} · ${SITE.brand}` }],
+  },
+  twitter: { card: 'summary_large_image' },
 };
 
 // Cabinet Grotesk + Switzer desde Fontshare, como indica el design system
@@ -76,6 +83,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </main>
           <Footer authors={authors} />
         </ViewerProvider>
+        {process.env.NEXT_PUBLIC_VERCEL_ANALYTICS === 'true' && <Analytics />}
       </body>
     </html>
   );

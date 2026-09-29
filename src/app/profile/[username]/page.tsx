@@ -93,7 +93,7 @@ export default async function ProfilePage({ params }: { params: Params }) {
                     <IconShare size={14} /> Sitio web
                   </a>
                 )}
-                <a className="icon-btn plain" href="/rss.xml">
+                <a className="icon-btn plain" href="/feed.xml">
                   <IconRSS size={14} /> RSS
                 </a>
               </div>

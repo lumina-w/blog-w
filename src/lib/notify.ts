@@ -7,7 +7,10 @@ export type NotificationType =
   | 'like'
   | 'post_pending'
   | 'post_approved'
-  | 'post_rejected';
+  | 'post_rejected'
+  | 'comment_pending'
+  | 'comment_approved'
+  | 'comment_rejected';
 
 /** Notificación dentro del blog (campana del nav). Nunca a uno mismo. */
 export async function notify(params: {

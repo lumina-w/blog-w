@@ -26,12 +26,15 @@ entre este archivo y el código, señálala en vez de asumir.
 | `npm run build` | Build de producción |
 | `npm run start` | Sirve el build de producción |
 | `npm run lint` | ESLint |
+| `npm test` | Tests unitarios (vitest) |
 | `npx prisma generate` | Regenera el cliente de Prisma tras tocar `schema.prisma` |
 | `npx prisma migrate dev` | Aplica el schema a la base de datos local |
 
-No hay suite de tests configurada. `npm run build` y `npm run lint` son la
-verificación real: córrelas siempre antes de dar por buena una tarea. Una tarea
-se considera terminada cuando ambas pasan sin errores.
+`npm run build`, `npm run lint` y `npm test` son la verificación real: córrelas
+siempre antes de dar por buena una tarea. Una tarea se considera terminada
+cuando las tres pasan sin errores. Los tests viven junto al código
+(`src/**/*.test.ts`); `src/lib/rate-limit.db.test.ts` prueba el limitador
+contra Postgres y solo corre con `TEST_DATABASE_URL` definida (en CI se omite).
 
 Node 20+.
 
@@ -98,17 +101,18 @@ Auto-merge is armed with the `PROMOTE_TOKEN` secret, not with the workflow's `GI
   `main`, así que el PR `stg -> main` es el gate final y lo mergea solo
   Valentina.
 - **CI en cada PR** (`.github/workflows/ci.yml`, job `Lint & build`):
-  `npm ci`, `npm run lint` y `npm run build`. Son los mismos comandos que
-  definen una tarea terminada (ver Comandos).
+  `npm ci`, `npm run lint`, `npm test` y `npm run build`. Son los mismos
+  comandos que definen una tarea terminada (ver Comandos).
 - Los commits `[ADDING] --slug` / `[UPDATING] --slug` del log viejo los
   generaba Decap CMS (`git-gateway`) en el sitio Astro. Ya no aplican desde la
   migración a Next.js; no es un patrón a imitar.
 
 ### Agentes
 
-- **Claude Code** (esta herramienta): hace el trabajo de implementación —
-  scaffolding, features, migraciones, fixes — siguiendo el flujo de ramas de
-  arriba. Corre `build` y `lint` antes de cada commit, nunca commitea en rojo.
+- **Claude Code** (esta herramienta): planea, decide y revisa, y pasa la
+  construcción repetitiva a Codex (ver "Reparto con Codex"), siguiendo el flujo
+  de ramas de arriba. Corre `build` y `lint` antes de cada commit, nunca
+  commitea en rojo.
 - **Claude Docs / otros conectores**: si se usan para documentación o
   reportes fuera del código, no tocan este repo directamente; cualquier
   contenido que deba vivir acá (este archivo, `README.md`, etc.) lo escribe
@@ -121,6 +125,7 @@ antes de pedir merge:
 
 - [ ] `npm run build` pasa sin errores
 - [ ] `npm run lint` pasa sin errores ni warnings
+- [ ] `npm test` pasa sin errores
 - [ ] Si el PR toca `schema.prisma`, la migración correspondiente está
       generada y corrida (`npx prisma migrate dev --name <descripcion>`)
 - [ ] Claude Code Review (u otro review automático configurado en CI) sin
@@ -170,7 +175,8 @@ Reglas que no se rompen al tocar auth o contenido:
   (`src/lib/session.ts`), nunca del JWT.
 - El cuerpo de un post es Markdown que pasa por `rehype-sanitize`
   (`MarkdownBody`). No agregues `dangerouslySetInnerHTML` ni amplíes el schema
-  de sanitize sin motivo. Los comentarios no admiten HTML.
+  de sanitize sin motivo. Los comentarios no admiten HTML. La única excepción es
+  `JsonLd` (datos estructurados), que escapa `<` porque incluye texto de usuarios.
 - Los tokens de verificación, reset e invitación se guardan hasheados
   (SHA-256); el token plano solo viaja en el link.
 - Un OAuth solo entra si el proveedor confirma el correo como verificado
@@ -179,7 +185,12 @@ Reglas que no se rompen al tocar auth o contenido:
 - Nunca incluyas `author: true` a secas en una consulta que llegue a un client
   component o a una respuesta HTTP: usa `publicAuthorSelect` (`src/lib/db.ts`),
   porque el `User` completo trae `email` y `passwordHash`.
-- No hay rate limiting en las rutas de registro, reset ni comentarios.
+- Toda acción que envíe correo, acepte credenciales o escriba contenido pasa por
+  el limitador (`src/lib/rate-limit.ts`, tabla `RateLimit`; límites en `LIMITS`).
+  Una ruta o server action nueva de ese tipo debe usarlo (`rateLimitedResponse`
+  en API routes, `checkRateLimits` en server actions).
+- Los comentarios pasan por `moderateComment` (`src/lib/moderation.ts`): un
+  comentario retenido solo lo ven su autora y la admin, y no se responde a él.
 
 Si conectás Supabase desde el marketplace nativo de Vercel, la integración
 arma sus propias env vars (`POSTGRES_URL`, `POSTGRES_PRISMA_URL`, etc.) con
@@ -193,7 +204,8 @@ PostgreSQL vía Supabase, con Prisma como ORM. El schema vive en
 `prisma/schema.prisma`: `User` (con `username` único, `passwordHash` opcional y
 contadores de bloqueo), `Post` (Markdown, `status`: `draft`, `pending`,
 `published`, `rejected`; `featured`, `tags`, `reviewNote`), `Comment` (threaded
-vía `parentId`), `Like`, `Favorite` (el "Guardar"), `Follow`, `Notification`
+vía `parentId`; `status`: `published`, `pending`, `rejected`, con
+`moderationReason` y `moderatedAt`), `RateLimit` (contadores del limitador), `Like`, `Favorite` (el "Guardar"), `Follow`, `Notification`
 (con `message` y `link` ya resueltos), `Invitation` (guarda el hash del token),
 más `Account`/`Session`/`VerificationToken` para NextAuth (este último también
 guarda los tokens de verificación y reset, con `identifier` `verify:<email>` o
@@ -229,9 +241,10 @@ de solo lectura (`git status`, `git log`, `git diff`, `ls`, `find`, `grep`,
 **App Router en `src/app/`.** `page.tsx` (home), `posts/[slug]` (artículo),
 `category/[id]`, `profile/[username]` (autor, por `username` no por `id`),
 `search`, `write` y `write/[id]` (editor), `me` (cuenta: mis posts, guardados,
-perfil, contraseña), `notifications`, `admin` (aprobación, destacado,
-invitaciones, solo `ADMIN_EMAIL`), `auth/*` (signin, register, verify, forgot,
-reset, invite/[token]) y `rss.xml`. Las API routes viven en
+perfil, contraseña), `notifications`, `admin` (aprobación de posts y comentarios,
+destacado, invitaciones, solo `ADMIN_EMAIL`), `auth/*` (signin, register,
+verify, forgot, reset, invite/[token]), `feed.xml`, `sitemap.ts` y `robots.ts`
+(dinámicos; no hay `public/robots.txt`, chocaría con `robots.ts`). Las API routes viven en
 `src/app/api/*/route.ts`: `posts`, `posts/[id]`, `comments`, `comments/[id]`,
 `likes`, `favorites`, `follow/[userId]`, `search`, `newsletter` y
 `auth/[...nextauth]`. Registro, verificación, perfil y panel admin usan server
@@ -253,7 +266,10 @@ Detalle en el README, sección Auth.
 el post en `pending` y notifica a la admin dentro del blog; la admin aprueba o
 devuelve (con nota) desde `/admin` y el autor recibe una notificación. No hay
 correos en ese flujo. Editar un post publicado lo devuelve a `pending`. La admin
-publica directo. La lógica vive en `src/lib/post-write.ts`.
+publica directo. La lógica vive en `src/lib/post-write.ts` y la validación pura
+en `src/lib/post-input.ts`. Los comentarios retenidos se aprueban o rechazan en
+`/admin#comentarios` (`src/app/admin/actions.ts`); los avisos de un comentario
+publicado salen de `src/lib/comments.ts`.
 
 **Componentes.** `Nav`, `PostCard`, `PostRow`, `Comments`, `PostEditor` y los
 formularios son client components; las páginas son server components que
@@ -308,3 +324,13 @@ iconos) viven en `public/`.
   `main` dispara deploy a producción.
 - No corras comandos destructivos (`rm -rf`, `git reset --hard`, `git push
   --force`) sin confirmación explícita.
+
+## Reparto con Codex
+
+Claude se queda con entender el problema, planear, decidir la arquitectura y revisar lo que vuelve.
+
+La construcción repetitiva, los refactors grandes y los errores atorados pasan a Codex. Claude hace ese pase con el subagente `codex-rescue`, por su cuenta, sin esperar a que Valentina lo pida.
+
+Nada de lo que vuelve de Codex se da por bueno sin la revisión de Claude. Claude le cuenta a Valentina qué le pidió a Codex y qué volvió.
+
+Si Codex falla dos veces en la misma tarea, la tarea regresa a Claude. No se insiste una tercera vez.
