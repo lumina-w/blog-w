@@ -231,7 +231,8 @@ small { font-size: var(--small-size); color: var(--text-muted); }
 
 
 html { scroll-behavior: smooth; }
-body { background: var(--bg-page); }
+body { background: var(--bg-page); min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+body > main { flex: 1 0 auto; }
 
 /* Layout */
 .container {
