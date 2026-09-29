@@ -1,6 +1,6 @@
-# Lumina Blog
+# Blog W
 
-Blog oficial de [Lúmina W](https://luminaw.co) — studio de software en Medellín, Colombia. Blog técnico curado con comunidad: posts, comentarios threaded, perfiles, follow y favoritos. Publica sobre desarrollo de software, SaaS, seguridad y casos de estudio.
+Blog oficial de [Lúmina W](https://luminaw.co), studio de software en Medellín, Colombia. IA, diseño y desarrollo de producto: lo que construimos, lo que rompemos y lo que descubrimos. Con comunidad: cuentas, likes, guardados, comentarios threaded, perfiles y follow. Cualquier cuenta puede escribir posts, que se publican solo cuando la admin los aprueba. La admin también gestiona usuarios y envía los posts por newsletter.
 
 **URL:** [blog.luminaw.co](https://blog.luminaw.co)
 
@@ -9,12 +9,13 @@ Blog oficial de [Lúmina W](https://luminaw.co) — studio de software en Medell
 | Capa | Herramienta | Versión |
 |---|---|---|
 | Framework | [Next.js](https://nextjs.org) (App Router), TypeScript | 15.x |
-| Estilos | [Tailwind CSS](https://tailwindcss.com) | 4.x |
+| Estilos | CSS del design system (handoff de Claude Design) + [Tailwind CSS](https://tailwindcss.com) sin preflight | 4.x |
 | UI | [React](https://react.dev) | 19.x |
 | Base de datos | [Prisma](https://www.prisma.io) + PostgreSQL ([Supabase](https://supabase.com)) | 6.x |
-| Auth | [NextAuth.js](https://next-auth.js.org) (GitHub + Google, sin password) | 4.x |
-| Storage | Supabase Storage (covers, avatares) | — |
-| Email transaccional | [Brevo](https://www.brevo.com) | — |
+| Auth | [NextAuth.js](https://next-auth.js.org): email y contraseña, Google, GitHub, LinkedIn | 4.x |
+| Contenido | Markdown (GFM) en la base, renderizado con `react-markdown` y sanitizado | — |
+| Imágenes | [Supabase Storage](https://supabase.com/storage): portadas, fotos de perfil e imágenes de los posts | — |
+| Email | [Brevo](https://www.brevo.com): verificación, restablecer contraseña, notificaciones, newsletter | — |
 | Deploy | [Vercel](https://vercel.com) | — |
 
 ## Requisitos
@@ -28,141 +29,362 @@ Blog oficial de [Lúmina W](https://luminaw.co) — studio de software en Medell
 ```bash
 cp .env.local.example .env.local   # completar con las credenciales reales
 npm install
-npx prisma generate
+npx prisma migrate dev             # aplica el schema a tu base local
+npx prisma db seed                 # migra los 3 posts del sitio anterior (necesita ADMIN_EMAIL)
 npm run dev
+npm test                           # tests unitarios (vitest)
 ```
 
-Abre `localhost:3000`. Sin `DATABASE_URL` apuntando a una base real, las
-páginas que consultan Prisma (`/`, `/posts/[slug]`, `/profile/[username]`)
-van a tirar error; `/auth/signin` sí funciona sin DB.
+Abre `localhost:3000`. Todas las páginas consultan la base (nav, footer), así
+que sin `DATABASE_URL` válida el sitio responde 500.
+
+Sin `BREVO_API_KEY`, en desarrollo los correos no se envían: el link de
+verificación o de restablecimiento aparece en la consola del server
+(`[brevo:dev]`). En producción, sin la key, el registro falla a propósito.
 
 ## Variables de entorno
 
 Ver `.env.local.example` para la lista completa con instrucciones de dónde
-sacar cada valor, agrupadas por servicio (base de datos, auth, storage,
-email). Resumen rápido:
+sacar cada valor. Resumen:
 
 | Variable | Para qué |
 |---|---|
-| `DATABASE_URL` | Conexión pooled a Postgres (Supabase, puerto 6543) — la usa la app |
-| `DIRECT_URL` | Conexión directa (puerto 5432) — la usan las migraciones, no la app |
-| `NEXTAUTH_SECRET`, `NEXTAUTH_URL` | Firma de sesión de NextAuth |
-| `GITHUB_ID`, `GITHUB_SECRET` | OAuth app de GitHub |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth app de Google |
-| `ADMIN_EMAIL` | Único email con acceso a `/admin/compose` |
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_STORAGE_BUCKET` | Storage de imágenes |
-| `BREVO_API_KEY` | Envío de notificaciones (reply, follow, favorite) |
-| `BREVO_SENDER_NAME`, `BREVO_SENDER_EMAIL` | Remitente de Brevo |
-| `BREVO_NEWSLETTER_LIST_ID` | Lista de contactos para newsletter |
-| `MODERATION_BLOCKED_TERMS`, `MODERATION_MAX_LINKS` | Reglas automáticas de moderación |
-| `NEXT_PUBLIC_VERCEL_ANALYTICS` | Activa Vercel Web Analytics |
+| `DATABASE_URL` | Conexión pooled a Postgres (Supabase, puerto 6543), la usa la app |
+| `DIRECT_URL` | Conexión directa (puerto 5432), la usan las migraciones y el seed |
+| `NEXTAUTH_SECRET`, `NEXTAUTH_URL` | Firma de sesión de NextAuth y URL base de los links en correos |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth de Google |
+| `GITHUB_ID`, `GITHUB_SECRET` | OAuth de GitHub |
+| `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | OAuth de LinkedIn (ver [LinkedIn](#linkedin)) |
+| `ADMIN_EMAIL` | La cuenta admin: aprueba posts y comentarios, genera invitaciones, autora de los posts migrados |
+| `BREVO_API_KEY` | Correos transaccionales y newsletter |
+| `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Remitente de los correos del servicio: verificación, restablecer contraseña y avisos (dominio verificado en Brevo) |
+| `BREVO_NEWSLETTER_SENDER_EMAIL`, `BREVO_NEWSLETTER_SENDER_NAME` | Opcional: remitente propio de la newsletter (la prueba y la campaña). Cada uno cae al remitente general si no se define |
+| `BREVO_NEWSLETTER_LIST_ID` | Lista de Brevo donde caen las suscripciones y a la que se envía la newsletter |
+| `MODERATION_BLOCKED_TERMS`, `MODERATION_MAX_LINKS` | Reglas de la moderación automática de comentarios (por defecto `spam,scam` y 2 enlaces) |
+| `NEXT_PUBLIC_VERCEL_ANALYTICS` | `true` carga Vercel Web Analytics |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` | Storage de imágenes (ver [Imágenes](#imágenes)). Sin ellas la subida responde "no disponible" y el editor sigue aceptando URLs |
 
-Para las OAuth apps: la callback URL en GitHub/Google es
-`{NEXTAUTH_URL}/api/auth/callback/github` y `/google` respectivamente (NextAuth
-la expone automático, no hace falta crear una página aparte).
+Un proveedor OAuth sin sus dos variables simplemente no aparece en el login.
+La newsletter sin `BREVO_NEWSLETTER_LIST_ID` responde "todavía no está
+disponible", y en `/admin` el panel de envío avisa que falta configurarla.
 
 **Si conectás Supabase vía el marketplace nativo de Vercel**, esa integración
 arma sus propias variables (`POSTGRES_URL`, `POSTGRES_PRISMA_URL`, etc.), no
 `DATABASE_URL`/`DIRECT_URL`. Hay que agregar esas dos a mano en Vercel con los
 mismos valores (la pooled en `DATABASE_URL`, la directa en `DIRECT_URL`).
 
+`DATABASE_URL` va con `?pgbouncer=true`: el pooler de Supabase (puerto 6543)
+trabaja en modo transacción y Prisma necesita esa bandera para no fallar con
+prepared statements. La conexión directa (`DIRECT_URL`, puerto 5432) no la lleva.
+
+## Auth
+
+Cuatro formas de entrar, todas sobre la misma cuenta si el correo coincide:
+
+- **Email y contraseña** (`/auth/register`, `/auth/signin`). El registro crea
+  la cuenta sin verificar y envía un link por Brevo. La cuenta se activa en
+  `/auth/verify` con el link más la contraseña: quien abra el link sin conocer
+  la contraseña no puede activar una cuenta ajena. Contraseña mínima de 10
+  caracteres, hash bcrypt, bloqueo de 15 minutos tras 5 intentos fallidos.
+  "Olvidé mi contraseña" en `/auth/forgot` (link de 1 hora).
+- **Google, GitHub, LinkedIn.** Solo se aceptan correos que el proveedor tenga
+  verificados. Si ya existe una cuenta con ese correo, se vincula
+  (`allowDangerousEmailAccountLinking`); si esa cuenta nunca verificó su
+  correo, se verifica y se descarta su contraseña, para que nadie pueda
+  pre-registrar el correo de otra persona.
+- **Invitación.** La admin genera el link en `/admin`. El link solo precarga el
+  correo en el registro y lo da por verificado; los posts de una cuenta
+  invitada pasan por aprobación como cualquier otra.
+
+**Sesiones.** Son JWT, pero cada token guarda la versión de sesión de la cuenta
+(`User.sessionVersion`, claim `sv`). Cambiar la contraseña desde `/me` o
+restablecerla con el link del correo sube esa versión: todas las sesiones
+abiertas dejan de valer y la persona vuelve a iniciar sesión. Crear una
+contraseña por primera vez (cuentas que entran por OAuth) no cierra sesiones.
+
+**Cuentas suspendidas.** La admin las suspende desde `/admin/users`. Una cuenta
+suspendida no puede iniciar sesión (con contraseña ni con OAuth), sus sesiones
+abiertas dejan de valer y la API la trata como sin sesión. Su contenido se
+queda publicado.
+
+Callbacks OAuth: `{NEXTAUTH_URL}/api/auth/callback/google`, `/github` y
+`/linkedin`.
+
+### LinkedIn
+
+1. En [LinkedIn Developers](https://www.linkedin.com/developers/apps) crea una
+   app ("Create app"). Pide una página de LinkedIn de empresa: usa la de
+   Lúmina W.
+2. En la pestaña **Products**, agrega **Sign In with LinkedIn using OpenID
+   Connect**. Se aprueba al instante y habilita los scopes `openid`,
+   `profile` y `email`.
+3. En la pestaña **Auth**, en *Authorized redirect URLs for your app*, agrega
+   `https://blog.luminaw.co/api/auth/callback/linkedin` (y
+   `http://localhost:3000/api/auth/callback/linkedin` para desarrollo).
+4. Copia **Client ID** y **Primary Client Secret** a `LINKEDIN_CLIENT_ID` y
+   `LINKEDIN_CLIENT_SECRET` (en `.env.local` y en las env vars de Vercel).
+5. Redeploy. El botón de LinkedIn aparece solo cuando las dos variables
+   existen.
+
+La configuración vive en `src/lib/auth.ts`: usa OpenID Connect
+(`wellKnown` de LinkedIn e `idToken`), porque el provider por defecto de
+NextAuth v4 llama a la API v2 anterior, que LinkedIn ya no habilita para apps
+nuevas.
+
+## Publicación y aprobación
+
+- Cualquier cuenta escribe en `/write` (Markdown con tablas, código, imágenes y
+  video embebido; los encabezados `##`/`###` arman la tabla de contenidos). El
+  editor sube la portada y las imágenes del cuerpo directo a Storage.
+- "Enviar a revisión" deja el post en `pending` y notifica a la admin dentro del
+  blog (campana del nav). La admin aprueba o devuelve con una nota desde
+  `/admin`, y el autor recibe la notificación. No hay correos en este flujo.
+- Editar un post ya publicado lo saca del aire y lo devuelve a revisión.
+- La admin publica sus propios posts directo y elige el post destacado del
+  home.
+- Estados: `draft`, `pending`, `published`, `rejected`.
+
+### Imágenes
+
+Portadas, fotos de perfil e imágenes dentro de los posts se suben a **Supabase
+Storage** desde el editor (`/write`) y desde `/me`, a través de `POST
+/api/upload` (`src/app/api/upload/route.ts`). La subida se hace desde el server
+con la **service role key**, que nunca llega al navegador.
+
+Configuración, una vez:
+
+1. En Supabase: **Storage > New bucket**, nombre `blog-lumina` (o el de
+   `SUPABASE_STORAGE_BUCKET`), marcado como **Public bucket** (las URLs se
+   sirven sin firma).
+2. En Vercel: `SUPABASE_URL` (la Project URL) y `SUPABASE_SERVICE_ROLE_KEY`.
+   Ambas salen de Supabase > Project Settings > API / API Keys: la key es la
+   `service_role` (pestaña *Legacy API keys*) o una *secret key* (`sb_secret_…`).
+   Es un secreto de server: no la pongas en una variable `NEXT_PUBLIC_*`.
+
+Reglas de la subida:
+
+- Solo JPG, PNG, WebP y GIF. El tipo se verifica por los primeros bytes del
+  archivo (`src/lib/image-type.ts`), no por la extensión ni el `Content-Type`:
+  un SVG o un HTML con extensión de imagen se rechaza (415).
+- Máximo 4 MB para portadas e imágenes del cuerpo y 2 MB para fotos de perfil.
+  Vercel corta las requests de más de 4,5 MB, por eso el tope.
+- 30 subidas por hora por cuenta. Los archivos quedan en
+  `<idDelUsuario>/<cover|avatar|inline>/<uuid>.<ext>`; al eliminar una cuenta se
+  borran todos.
+- Se recomienda que la portada pese menos de 300 KB: también es la imagen de
+  vista previa al compartir (WhatsApp descarta las pesadas). No se comprime nada
+  en el server.
+
+### Usuarios
+
+`/admin/users` (solo la admin): lista de cuentas con búsqueda por nombre,
+usuario o correo, 20 por página. Por cuenta muestra correo, verificación,
+cantidad de posts y comentarios, y permite:
+
+- **Suspender**, con un motivo opcional que solo ve la admin, y **reactivar**.
+- **Eliminar**: borra la cuenta y todo lo suyo (posts, comentarios, likes,
+  guardados, seguidores, notificaciones e imágenes). Exige escribir el usuario
+  para confirmar y no se puede deshacer.
+
+La cuenta de `ADMIN_EMAIL` no se puede suspender ni eliminar desde ahí.
+
+### Newsletter
+
+Cualquiera se suscribe con el formulario del sitio (queda en la lista
+`BREVO_NEWSLETTER_LIST_ID`). La admin envía un post desde `/admin#newsletter`:
+
+1. Elige un post publicado y, si quiere, escribe una nota de apertura.
+2. **Enviarme una prueba** manda el correo solo a su cuenta.
+3. **Enviar a la lista** pide una confirmación y crea la campaña en Brevo
+   (asunto = título del post, con portada, resumen y botón de lectura) y la
+   envía en el momento. El post queda marcado con la fecha y el id de la
+   campaña; para reenviarlo hay que marcar "Enviar de nuevo".
+
+Cada correo lleva el enlace de baja de Brevo (`{{ unsubscribe }}`), que exige la
+plataforma. 5 envíos o pruebas por hora por la admin.
+
+El remitente de la newsletter puede ser distinto al del resto de los correos:
+define `BREVO_NEWSLETTER_SENDER_EMAIL` (por ejemplo `newsletter@luminaw.co`) y,
+si quieres, `BREVO_NEWSLETTER_SENDER_NAME`. La prueba usa ese mismo remitente,
+así que sirve para comprobar que Brevo lo acepta. El panel muestra desde qué
+dirección sale.
+
+### Comentarios
+
+- Requieren cuenta. Máximo 2000 caracteres, Markdown ligero, sin HTML.
+- Moderación automática (`src/lib/moderation.ts`): un comentario con un término
+  bloqueado (palabra completa) o con más de 2 enlaces queda **retenido**
+  (`pending`). Solo lo ven su autora, con la etiqueta "En revisión", y la admin.
+  Los comentarios de la admin no se retienen.
+- La admin los aprueba o rechaza en `/admin#comentarios`. Al retener, aprobar o
+  rechazar hay notificación dentro del blog; al aprobar, además, sale el aviso
+  de respuesta (notificación y correo) que se había pospuesto.
+- No se puede responder a un comentario retenido.
+- Rechazar conserva el registro (`rejected`) pero no lo muestra a nadie.
+
+### Límites de frecuencia
+
+Contadores en la tabla `RateLimit` (`src/lib/rate-limit.ts`), una sentencia SQL
+atómica por llamada. Al pasarse, la API responde 429 con `Retry-After` y las
+pantallas muestran "Demasiados intentos. Vuelve a intentarlo en N minutos."
+
+| Acción | Límite |
+|---|---|
+| Registro | 15 por hora por IP, 3 por hora por correo (con invitación no aplica el de correo) |
+| Reenviar verificación, olvidé mi contraseña | 10 por hora por IP, 3 por hora por correo |
+| Iniciar sesión con contraseña | 30 por 15 minutos por IP (además del bloqueo de 15 minutos por cuenta tras 5 fallos) |
+| Cambiar contraseña | 10 por hora por cuenta |
+| Subir imágenes | 30 por hora por cuenta |
+| Newsletter (pruebas y envíos de la admin) | 5 por hora |
+| Newsletter | 5 por hora por IP |
+| Búsqueda | 120 por minuto por IP |
+| Comentar | 10 por hora por cuenta |
+| Like | 60 por hora por cuenta |
+| Guardar, seguir | 30 por hora por cuenta |
+| Crear o editar posts | 20 por hora por cuenta |
+
+La IP sale de `x-forwarded-for`, que en Vercel pone la plataforma. Si la base
+falla, el limitador deja pasar y registra el error.
+
+## Contenido migrado
+
+Los 3 posts del sitio anterior en Astro viven en `prisma/seed/posts/*.md` y
+`prisma/seed.mjs` los carga en la base con la autora de `ADMIN_EMAIL` (si esa
+cuenta no existe, la crea sin contraseña: entra por OAuth o con "Olvidé mi
+contraseña"). El seed solo actúa con la tabla `Post` vacía, así que en la
+práctica corre una vez y nunca pisa ediciones. Las URLs viejas (`/welcome`,
+`/terracore`, `/forgotten-portal-pentesting-dockerlabs`) redirigen a
+`/posts/<slug>`.
+
+Los posts migrados no tienen portada: se muestra el arte geométrico del diseño.
+El campo "Portada" del editor acepta una imagen subida (ver
+[Imágenes](#imágenes)), una URL `https://` o una ruta `/images/...`.
+
+## Legal
+
+`/privacidad` (política de privacidad, bajo la Ley 1581 de 2012 de Colombia) y
+`/terminos` (términos y condiciones). Se enlazan desde el footer, el registro y
+los botones de OAuth. El texto vive en `src/app/privacidad/page.tsx` y
+`src/app/terminos/page.tsx`; la fecha de "última actualización" está en
+`src/components/LegalPage.tsx` (`LEGAL_UPDATED`) y hay que cambiarla cuando el
+texto cambie.
+
+## Paginación
+
+El home y las categorías muestran 12 posts por página con links Anterior /
+Siguiente (`?page=N`, sin JavaScript). En el home el filtro por categoría es
+`?categoria=ia` y en las categorías el orden es `?orden=populares|lectura`
+(recientes por defecto); la paginación conserva ambos. El destacado encabeza
+solo la primera página. Una página fuera de rango responde 404. `GET
+/api/posts?page=N` usa la misma paginación y devuelve el total en la cabecera
+`X-Total-Count`.
+
 ## Scripts
 
 | Comando | Acción |
 |---|---|
 | `npm run dev` | Servidor de desarrollo en `localhost:3000` |
-| `npm run build` | Build de producción |
+| `npm run build` | Build de producción (no toca la base) |
 | `npm run start` | Sirve el build de producción |
 | `npm run lint` | ESLint |
-| `npm test` | Tests unitarios con Vitest |
-| `npm run test:watch` | Tests en modo watch |
+| `npm test` | Tests unitarios (vitest) |
 | `npx prisma generate` | Regenera el cliente de Prisma tras tocar `schema.prisma` |
 | `npx prisma migrate dev --name <descripcion>` | Crea y aplica una migración en dev |
-| `npx prisma migrate deploy` | Aplica migraciones existentes sin crear una nueva (CI/prod) |
-| `npm run db:seed` | Restaura los tres posts históricos y su autor mediante upsert |
+| `npx prisma migrate deploy` | Aplica migraciones existentes sin crear una nueva |
+| `npx prisma db seed` | Migra los posts de `prisma/seed/posts` si la tabla está vacía |
+
+Los tests del limitador contra Postgres solo corren con
+`TEST_DATABASE_URL=postgresql://... npm test` (base con las migraciones
+aplicadas); sin esa variable se omiten, y en CI también.
 
 Vercel no usa `npm run build` para este proyecto: usa `vercel-build`. En
 producción (`VERCEL_ENV=production`, el deploy de `main`) corre
-`prisma migrate deploy` y después `next build`, así que aplica las migraciones
-pendientes solo; en los previews solo compila, sin tocar ninguna base. No hace
-falta correr nada a mano en Vercel.
+`prisma migrate deploy`, el seed y después `next build`; en los previews solo
+compila, sin tocar ninguna base.
 
 ## Estructura
 
 ```
 src/
-├── app/              # Rutas (App Router): páginas + API routes
-├── components/       # UI, moderación, invitaciones, Markdown y newsletter
-├── lib/              # auth, db, rate limiting, moderación, Brevo y utils
-├── styles/           # globals.css (tokens de diseño en @theme)
-└── types/            # tipos compartidos
+├── app/
+│   ├── page.tsx                 # home
+│   ├── posts/[slug]/            # artículo (TOC, progreso, likes, compartir, comentarios)
+│   ├── category/[id]/           # categoría
+│   ├── profile/[username]/      # autor
+│   ├── search/                  # búsqueda (también ⌘K desde el nav)
+│   ├── write/, write/[id]/      # editor
+│   ├── me/                      # cuenta: mis posts, guardados, perfil, contraseña
+│   ├── notifications/           # notificaciones
+│   ├── admin/, admin/users/     # aprobación, destacado, newsletter, invitaciones, usuarios
+│   ├── auth/                    # signin, register, verify, forgot, reset, invite
+│   ├── privacidad/, terminos/   # páginas legales
+│   ├── feed.xml/                # feed RSS
+│   ├── sitemap.ts, robots.ts    # sitemap.xml y robots.txt dinámicos
+│   └── api/                     # API routes
+├── components/                  # Nav, Footer, PostCard, CoverArt, MarkdownBody, article/*, auth/*
+├── lib/                         # auth, session, posts, categories, brevo, tokens, password...
+└── styles/globals.css           # tokens y estilos del design system
 
 prisma/
-├── schema.prisma     # User (con username), Post, Comment, Favorite, Follow, Notification,
-│                     # Invitation, Account, Session
-└── migrations/       # historial de migraciones (no se editan a mano)
+├── schema.prisma
+├── migrations/                  # historial (no se editan a mano)
+├── seed.mjs                     # migración de los posts de Astro
+└── seed/posts/                  # los 3 posts en Markdown
 
 public/
-├── brand/            # Logo y favicon
-├── icons/ui/         # SVG de redes sociales
-└── images/           # Imágenes de posts y perfil (contenido histórico del sitio en Astro)
+├── brand/                       # logo (logo-mark.png es el del design system), favicon
+├── images/                      # imágenes de los posts migrados
+└── videos/                      # video del post de TerraCore
 ```
-
-## Base de datos
-
-Schema completo en [`prisma/schema.prisma`](prisma/schema.prisma). Modelos:
-`User` (con `username` único, sin password), `Post`, `Comment` (threaded vía
-`parentId`), `Favorite`, `Follow`, `Notification`, `Invitation`, más
-`Account`/`Session`/`VerificationToken` para NextAuth. Detalle de cada uno en
-[`CLAUDE.md`](CLAUDE.md#base-de-datos) y en el propio `DESIGN.md` para lo
-visual.
 
 ## API routes
 
 | Ruta | Métodos | Qué hace |
 |---|---|---|
-| `/api/auth/[...nextauth]` | GET, POST | NextAuth (OAuth callbacks, sesión) |
-| `/api/posts` | GET, POST | Lista posts publicados (paginado) / crea un post |
-| `/api/posts/[id]` | GET, PATCH | Detalle de un post / edita (solo el autor) |
-| `/api/comments` | POST | Crea un comentario (raíz o reply), notifica por email |
-| `/api/favorites` | POST, DELETE | Marca/desmarca favorito, notifica al autor |
-| `/api/follow/[userId]` | POST, DELETE | Sigue/deja de seguir, notifica al usuario seguido |
-| `/api/admin/comments` | GET, PATCH | Cola y decisiones de moderación (admin) |
-| `/api/admin/invitations` | GET, POST | Lista y crea invitaciones (admin) |
-| `/api/newsletter` | POST | Suscribe un email a Brevo |
-| `/feed.xml` | GET | Feed RSS de publicaciones |
-| `/sitemap.xml` | GET | Sitemap dinámico |
+| `/api/auth/[...nextauth]` | GET, POST | NextAuth (credenciales, OAuth, sesión) |
+| `/api/posts` | GET, POST | Lista posts publicados (12 por página, `?page=`) / crea un post |
+| `/api/posts/[id]` | PATCH, DELETE | Edita (solo el autor) / borra (autor o admin) |
+| `/api/comments` | POST | Crea un comentario o respuesta (201 publicado, 202 retenido) |
+| `/api/comments/[id]` | DELETE | Borra un comentario (autor o admin) |
+| `/api/likes` | POST, DELETE | Me gusta |
+| `/api/favorites` | POST, DELETE | Guardar |
+| `/api/follow/[userId]` | POST, DELETE | Seguir |
+| `/api/search` | GET | Búsqueda por título, contenido, tags y autor |
+| `/api/newsletter` | POST | Suscribe un correo a la lista de Brevo |
+| `/api/upload` | POST | Sube una imagen a Storage (multipart) y devuelve su URL pública |
 
-Todas las mutaciones de contenido requieren sesión activa; las rutas de administración requieren además `ADMIN_EMAIL`. Los comentarios pasan por moderación automática y los endpoints de escritura aplican rate limiting persistente en Prisma.
+Todas las de escritura requieren sesión y tienen límite de frecuencia. Registro,
+verificación, perfil y el panel admin (aprobaciones, usuarios, newsletter) usan
+server actions (`src/app/**/actions.ts`). El detalle de cada ruta, con cuerpos y
+respuestas, está en [`docs/API.md`](docs/API.md).
 
-## Auth
+## SEO
 
-NextAuth sin password: GitHub o Google, sobre una cuenta que ya existe. El alta es por
-invitación — Valentina crea una fila en `Invitation`, la persona entra a
-`/auth/invite/[token]`, elige `username` y nombre, y desde ahí ya queda logueada; un
-login posterior por GitHub/Google con el mismo email se vincula a esa cuenta. Solo el
-email en `ADMIN_EMAIL` puede acceder a `/admin/compose`.
+- `sitemap.xml` (home, categorías, páginas legales, posts publicados y autores), `robots.txt`
+  (bloquea API, cuenta, editor, panel y auth) y `feed.xml`, todos dinámicos.
+- Cada post lleva JSON-LD `BlogPosting`; el home, `Blog`. El JSON-LD escapa `<`
+  porque incluye texto de usuarios.
+- OG y Twitter card: la portada del post, o `public/images/og-default.jpg` (el
+  banner de `public/images/banners/banner-blog-w.png` reducido a 1200x675 y
+  ~80 KB, porque WhatsApp descarta previews de imágenes pesadas).
 
 ## Guía de desarrollo
 
-- Usa el alias `@/` para imports (`@/lib/db`, `@/components/Navbar`), no rutas
-  relativas.
-- El cuerpo de los posts acepta Markdown sanitizado con GFM. Los tres posts históricos se cargan en la base de datos con `npm run db:seed` usando `SEED_AUTHOR_EMAIL` o `ADMIN_EMAIL`. Componentes que necesitan `useSession` u otro hook de cliente van con
-  `'use client'` arriba (`Navbar`, `AuthorCard`, `ComposeForm`,
-  `CommentThread`, `InviteForm`); el resto son server components que
-  consultan Prisma directo.
-- Los tokens de diseño (colores, tipografías) viven en `src/styles/globals.css`
-  dentro de `@theme`, no en `tailwind.config.ts`. Ver `DESIGN.md`.
-- Antes de un PR: `npm run build` y `npm run lint` tienen que pasar limpio.
+- Alias `@/` para imports, no rutas relativas.
+- El diseño viene del handoff de Claude Design (`blog/index.html` y sus
+  archivos). Sus clases (`.nav`, `.post-card`, `.prose`...) están portadas tal
+  cual en `globals.css`; las pantallas que no estaban en el diseño usan las
+  mismas primitivas. Ver `DESIGN.md`.
+- Permisos siempre desde la base (`getCurrentUser()` en `src/lib/session.ts`),
+  nunca desde el JWT.
+- Antes de un PR: `npm run build`, `npm run lint` y `npm test` tienen que pasar limpio.
   Reglas completas del flujo de ramas y commits en [`CLAUDE.md`](CLAUDE.md).
 
 ## Despliegue
 
-Pensado para [Vercel](https://vercel.com), con la base de datos en
-[Supabase](https://supabase.com) (Postgres + Storage para imágenes) y correo
-transaccional vía [Brevo](https://www.brevo.com). `main` es la rama de
-producción: cada push ahí dispara un deploy. Detalle del flujo `dev → stg →
-main` en [`CLAUDE.md`](CLAUDE.md#git).
+[Vercel](https://vercel.com), con la base en [Supabase](https://supabase.com) y
+correo vía [Brevo](https://www.brevo.com). `main` es producción: cada push ahí
+dispara un deploy. Flujo `dev → stg → main` en [`CLAUDE.md`](CLAUDE.md#git).
 
 ## Contribuir
 
@@ -175,18 +397,27 @@ ramas, commits y el checklist de PR están en [`CLAUDE.md`](CLAUDE.md#git).
 
 | Problema | Causa probable |
 |---|---|
-| `npm run dev` levanta pero `/` tira 500 | No hay `DATABASE_URL` válida en `.env.local`, o la DB no es alcanzable |
-| En Vercel, "Application error" al abrir el sitio | Faltan `DATABASE_URL`/`DIRECT_URL` con esos nombres exactos en las env vars del proyecto (la integración nativa de Supabase usa otros nombres, ver más arriba), o no corrieron las migraciones — revisar el log del deploy |
-| `OAuthAccountNotLinked` al loguear | No debería pasar: los providers tienen `allowDangerousEmailAccountLinking`. Si aparece, revisar que el email del OAuth coincida exactamente con el de la `Invitation` |
-| Cambié `schema.prisma` y no se refleja | Falta correr `npx prisma generate` (cliente) y `npx prisma migrate dev` (base de datos) |
-| `/admin/compose` redirige a `/` | El email logueado no coincide con `ADMIN_EMAIL` |
+| `npm run dev` levanta pero todo da 500 | No hay `DATABASE_URL` válida en `.env.local`, o la base no es alcanzable |
+| En Vercel, "Application error" al abrir el sitio | Faltan `DATABASE_URL`/`DIRECT_URL` con esos nombres exactos, o no corrieron las migraciones: revisar el log del deploy |
+| El registro dice "No pudimos enviar el correo de verificación" | Falta `BREVO_API_KEY` o el remitente no está verificado en Brevo |
+| "Tu cuenta de ese proveedor no tiene el correo verificado" | El proveedor OAuth devolvió un correo sin verificar; se rechaza a propósito |
+| No aparece el botón de un proveedor | Faltan sus dos variables de entorno |
+| "Demasiados intentos" | Se alcanzó un límite de frecuencia (tabla de arriba). Para limpiarlo en desarrollo: `DELETE FROM "RateLimit";` |
+| Un comentario no aparece | Quedó retenido por la moderación: está en `/admin#comentarios` |
+| "La subida de imágenes no está disponible todavía" | Faltan `SUPABASE_URL` o `SUPABASE_SERVICE_ROLE_KEY` |
+| La subida falla con "No pudimos guardar la imagen" | El bucket no existe, no se llama como `SUPABASE_STORAGE_BUCKET` o la key no es la `service_role`; el detalle sale en el log del server |
+| La imagen se sube pero no se ve | El bucket no es público |
+| "Brevo no aceptó el envío" al mandar la newsletter | API key o lista incorrectas, el remitente de la newsletter (o el general) no está aceptado en Brevo, o la lista no tiene contactos; revisa el log del server |
+| Alguien dice que no puede entrar y su cuenta existe | Puede estar suspendida (`/admin/users`); el login lo dice solo si la contraseña es correcta |
+| `/admin` redirige a `/` | El correo de la sesión no coincide con `ADMIN_EMAIL` |
+| Cambié `schema.prisma` y no se refleja | Falta `npx prisma generate` y `npx prisma migrate dev` |
 
 ## Licencia
 
-Privado — todos los derechos reservados por Lúmina W.
+Privado. Todos los derechos reservados por Lúmina W.
 
 ## Contacto
 
-[luminaw.co](https://luminaw.co) · [@luminaw.co](https://instagram.com/luminaw.co) en Instagram
+[luminaw.co](https://luminaw.co) · contact@luminaw.co · [WhatsApp](https://wa.me/573108283088)
 
-Última revisión: 2026-09-23 (agents v4.3.0)
+Última revisión: 2026-09-29 (agents v4.3.0)

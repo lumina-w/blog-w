@@ -1,52 +1,81 @@
-import { getServerSession } from 'next-auth';
 import { NextRequest, NextResponse } from 'next/server';
 
-import { authOptions } from '@/lib/auth';
-import { sendReplyNotification } from '@/lib/brevo';
-import { db, publicAuthorSelect } from '@/lib/db';
+import { apiUser, jsonError, rateLimitedResponse, readJson } from '@/lib/api';
+import { notifyCommentHeld, notifyCommentPublished } from '@/lib/comments';
+import { MAX_COMMENT_LENGTH } from '@/lib/constants';
+import { db } from '@/lib/db';
+import { initials } from '@/lib/format';
 import { moderateComment } from '@/lib/moderation';
-import { consumeRateLimit } from '@/lib/rate-limit';
+import { LIMITS, rulesFor } from '@/lib/rate-limit';
 
 export async function POST(request: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  const user = await apiUser();
+  if (user instanceof NextResponse) return user;
+  const limited = await rateLimitedResponse(rulesFor('comment', LIMITS.comment, { userId: user.id }));
+  if (limited) return limited;
 
-  const rate = await consumeRateLimit(`comment:user:${session.user.id}`, 10, 60 * 60 * 1000);
-  if (!rate.allowed) return NextResponse.json({ error: 'demasiados comentarios, inténtalo más tarde' }, { status: 429 });
-
-  const { postId, parentId, body } = await request.json();
-  if (!postId || typeof body !== 'string' || !body.trim() || body.length > 2000) {
-    return NextResponse.json({ error: 'campos inválidos' }, { status: 400 });
+  const { postId, parentId, body } = await readJson<{ postId: string; parentId: string; body: string }>(request);
+  const text = typeof body === 'string' ? body.trim() : '';
+  if (typeof postId !== 'string' || !text) return jsonError('Escribe un comentario.', 400);
+  if (text.length > MAX_COMMENT_LENGTH) {
+    return jsonError(`El comentario supera ${MAX_COMMENT_LENGTH} caracteres.`, 400);
   }
-  const moderation = moderateComment(body.trim());
+
+  const post = await db.post.findUnique({
+    where: { id: postId },
+    select: { id: true, title: true, status: true },
+  });
+  if (!post || post.status !== 'published') return jsonError('Post no encontrado.', 404);
+
+  const parent =
+    typeof parentId === 'string' && parentId
+      ? await db.comment.findUnique({
+          where: { id: parentId },
+          select: { id: true, postId: true, status: true },
+        })
+      : null;
+  // Solo se responde a comentarios visibles: una respuesta publicada bajo un
+  // comentario retenido quedaría huérfana en el hilo.
+  if (parentId && (!parent || parent.postId !== post.id || parent.status !== 'published')) {
+    return jsonError('El comentario original no existe.', 400);
+  }
+
+  // La admin no se modera a sí misma.
+  const moderation = user.isAdmin ? { status: 'published' as const, reason: null } : moderateComment(text);
 
   const comment = await db.comment.create({
-    data: { postId, parentId: parentId ?? null, body: body.trim(), authorId: session.user.id, status: moderation.status, moderationReason: moderation.reason },
-    include: { author: { select: publicAuthorSelect }, post: true },
+    data: {
+      postId: post.id,
+      parentId: parent?.id ?? null,
+      body: text,
+      authorId: user.id,
+      status: moderation.status,
+      moderationReason: moderation.reason,
+    },
+    include: { author: { select: { id: true, username: true, name: true, avatar: true } } },
   });
 
-  const parentComment = parentId ? await db.comment.findUnique({ where: { id: parentId } }) : null;
-  if (moderation.status === 'pending') return NextResponse.json({ ...comment, notificationPending: true }, { status: 202 });
-
-  const recipientId = parentComment?.authorId ?? comment.post.authorId;
-
-  await db.notification.create({
-    data: { userId: recipientId, type: 'reply', referenceId: comment.id },
-  });
-
-  const recipient = await db.user.findUnique({
-    where: { id: recipientId },
-    select: { id: true, email: true },
-  });
-
-  if (recipient && recipient.id !== session.user.id) {
-    await sendReplyNotification({
-      to: recipient.email,
-      replierName: session.user.name ?? 'Alguien',
-      postSlug: comment.post.slug,
-      postTitle: comment.post.title,
+  if (moderation.status === 'pending') {
+    await notifyCommentHeld({
+      commentId: comment.id,
+      authorId: user.id,
+      authorName: user.name,
+      postTitle: post.title,
     });
+  } else {
+    await notifyCommentPublished(comment.id);
   }
 
-  return NextResponse.json(comment, { status: 201 });
+  return NextResponse.json(
+    {
+      id: comment.id,
+      body: comment.body,
+      createdAt: comment.createdAt.toISOString(),
+      parentId: comment.parentId,
+      pending: moderation.status === 'pending',
+      author: { ...comment.author, initials: initials(comment.author.name) },
+      replies: [],
+    },
+    { status: moderation.status === 'pending' ? 202 : 201 },
+  );
 }

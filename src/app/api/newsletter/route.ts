@@ -1,19 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const emailPattern = /^\S+@\S+\.\S+$/;
+import { rateLimitedResponse } from '@/lib/api';
+import { subscribeToNewsletter } from '@/lib/brevo';
+import { clientIp, LIMITS, rulesFor } from '@/lib/rate-limit';
+import { isValidEmail, normalizeEmail } from '@/lib/utils';
 
 export async function POST(request: NextRequest) {
-  const { email } = await request.json();
-  if (typeof email !== 'string' || !emailPattern.test(email.trim())) return NextResponse.json({ error: 'email inválido' }, { status: 400 });
-  const apiKey = process.env.BREVO_API_KEY;
-  const listId = Number(process.env.BREVO_NEWSLETTER_LIST_ID);
-  if (!apiKey || !Number.isInteger(listId) || listId < 1) return NextResponse.json({ error: 'newsletter no configurada' }, { status: 503 });
+  const limited = await rateLimitedResponse(rulesFor('newsletter', LIMITS.newsletter, { ip: clientIp(request.headers) }));
+  if (limited) return limited;
 
-  const response = await fetch('https://api.brevo.com/v3/contacts', {
-    method: 'POST',
-    headers: { accept: 'application/json', 'content-type': 'application/json', 'api-key': apiKey },
-    body: JSON.stringify({ email: email.trim().toLowerCase(), listIds: [listId], updateEnabled: true }),
-  });
-  if (!response.ok && response.status !== 204) return NextResponse.json({ error: 'no se pudo registrar el email' }, { status: 502 });
+  const body = (await request.json().catch(() => null)) as { email?: unknown } | null;
+  const email = normalizeEmail(typeof body?.email === 'string' ? body.email : '');
+  if (!isValidEmail(email)) return NextResponse.json({ error: 'Escribe un correo válido.' }, { status: 400 });
+
+  const result = await subscribeToNewsletter(email);
+  if (result === 'not_configured') {
+    return NextResponse.json({ error: 'La newsletter todavía no está disponible.' }, { status: 503 });
+  }
+  if (result === 'error') {
+    return NextResponse.json({ error: 'No pudimos suscribirte. Intenta de nuevo.' }, { status: 502 });
+  }
   return NextResponse.json({ ok: true });
 }
