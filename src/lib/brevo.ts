@@ -1,15 +1,14 @@
 import { BrevoClient } from '@getbrevo/brevo';
 
+import { defaultSender, newsletterSender, type Sender } from '@/lib/senders';
 import { SITE_URL } from '@/lib/site';
 import { escapeHtml } from '@/lib/utils';
 
 const apiKey = process.env.BREVO_API_KEY ?? '';
 const brevo = new BrevoClient({ apiKey });
 
-const SENDER = {
-  name: process.env.BREVO_SENDER_NAME ?? 'Blog W · Lúmina W',
-  email: process.env.BREVO_SENDER_EMAIL ?? 'no-reply@luminaw.co',
-};
+const SENDER = defaultSender();
+const NEWSLETTER_SENDER = newsletterSender();
 
 function layout(title: string, body: string, cta?: { href: string; label: string }) {
   const button = cta
@@ -24,7 +23,7 @@ function layout(title: string, body: string, cta?: { href: string; label: string
   </div>`;
 }
 
-async function send(to: string, subject: string, htmlContent: string) {
+async function send(to: string, subject: string, htmlContent: string, sender: Sender = SENDER) {
   if (!apiKey) {
     // Sin API key (desarrollo local) no se envía nada: el link queda en la
     // consola del server para poder probar los flujos.
@@ -35,7 +34,7 @@ async function send(to: string, subject: string, htmlContent: string) {
     throw new Error('BREVO_API_KEY no está configurada');
   }
   await brevo.transactionalEmails.sendTransacEmail({
-    sender: SENDER,
+    sender,
     to: [{ email: to }],
     subject,
     htmlContent,
@@ -138,9 +137,13 @@ export function newsletterConfigured(): boolean {
   return Boolean(apiKey) && newsletterListId() !== null;
 }
 
-/** Correo de prueba de un post, solo a la persona que lo pide (no crea campaña en Brevo). */
+/**
+ * Correo de prueba de un post, solo a la persona que lo pide (no crea campaña
+ * en Brevo). Sale con el remitente de la newsletter, así la prueba también
+ * comprueba que ese remitente está aceptado.
+ */
 export async function sendNewsletterTest(to: string, subject: string, html: string) {
-  await send(to, `[Prueba] ${subject}`, html);
+  await send(to, `[Prueba] ${subject}`, html, NEWSLETTER_SENDER);
 }
 
 /**
@@ -159,7 +162,7 @@ export async function sendNewsletterCampaign(params: {
     name: params.name,
     subject: params.subject,
     previewText: params.previewText.slice(0, 200),
-    sender: SENDER,
+    sender: NEWSLETTER_SENDER,
     htmlContent: params.html,
     recipients: { listIds: [listId] },
     tag: 'blog-w',

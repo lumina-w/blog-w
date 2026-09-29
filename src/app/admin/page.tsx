@@ -14,6 +14,7 @@ import { newsletterConfigured } from '@/lib/brevo';
 import { getCategory } from '@/lib/categories';
 import { db } from '@/lib/db';
 import { fmtDate, fmtRelative } from '@/lib/format';
+import { newsletterSender } from '@/lib/senders';
 import { requireAdmin } from '@/lib/session';
 
 export const metadata: Metadata = { title: 'Panel de aprobación', robots: { index: false } };
@@ -43,6 +44,7 @@ export default async function AdminPage() {
   ]);
   const now = new Date();
   const newsletterReady = newsletterConfigured();
+  const sender = newsletterSender();
 
   return (
     <>
@@ -206,6 +208,11 @@ export default async function AdminPage() {
               <h2>Newsletter</h2>
               <span className="panel__count">{newsletterReady ? 'Brevo conectado' : 'Sin configurar'}</span>
             </div>
+            {newsletterReady && (
+              <p className="field__hint" style={{ marginBottom: '12px' }}>
+                Sale desde {sender.name} &lt;{sender.email}&gt;.
+              </p>
+            )}
             {!newsletterReady ? (
               <p className="empty">
                 Define BREVO_API_KEY y BREVO_NEWSLETTER_LIST_ID en las variables de entorno para enviar posts a la

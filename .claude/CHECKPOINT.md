@@ -141,7 +141,10 @@
       `BREVO_SENDER_NAME`) and, for the newsletter, a contact list
       (`BREVO_NEWSLETTER_LIST_ID`). Without the API key, sign-up with password
       fails in production on purpose. Send the first newsletter as a test
-      before a real send
+      before a real send. The newsletter can go out from its own address
+      (`BREVO_NEWSLETTER_SENDER_EMAIL`, e.g. `newsletter@luminaw.co`, plus
+      `BREVO_NEWSLETTER_SENDER_NAME`); that address must be valid in Brevo's
+      Senders list. Without those variables it uses `BREVO_SENDER_EMAIL`
 - [ ] Supabase Storage: create the public bucket (`blog-lumina`, or the name in
       `SUPABASE_STORAGE_BUCKET`) and set `SUPABASE_URL` and
       `SUPABASE_SERVICE_ROLE_KEY`

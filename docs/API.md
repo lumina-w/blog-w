@@ -186,7 +186,7 @@ listan por qué hacen y quién puede.
 | `createInvitationAction`, `revokeInvitation` | Admin | Invitaciones de 7 días (el link se muestra una vez) |
 | `suspendUser`, `reactivateUser` | Admin | Suspender (con motivo interno) o reactivar una cuenta; nunca la de `ADMIN_EMAIL` |
 | `deleteUser` | Admin | Elimina la cuenta, su contenido y sus archivos de Storage; exige escribir el usuario |
-| `sendNewsletterAction` | Admin | `intent=test`: prueba al correo de la admin. `intent=send`: campaña de Brevo a la lista; un post ya enviado pide `resend=on`. 5 por hora |
+| `sendNewsletterAction` | Admin | `intent=test`: prueba al correo de la admin. `intent=send`: campaña de Brevo a la lista; un post ya enviado pide `resend=on`. Ambos salen con el remitente de la newsletter (`BREVO_NEWSLETTER_SENDER_*`, o el general). 5 por hora |
 
 ## Rutas de contenido
 

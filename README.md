@@ -57,7 +57,8 @@ sacar cada valor. Resumen:
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | OAuth de LinkedIn (ver [LinkedIn](#linkedin)) |
 | `ADMIN_EMAIL` | La cuenta admin: aprueba posts y comentarios, genera invitaciones, autora de los posts migrados |
 | `BREVO_API_KEY` | Correos transaccionales y newsletter |
-| `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Remitente de los correos (dominio verificado en Brevo) |
+| `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Remitente de los correos del servicio: verificación, restablecer contraseña y avisos (dominio verificado en Brevo) |
+| `BREVO_NEWSLETTER_SENDER_EMAIL`, `BREVO_NEWSLETTER_SENDER_NAME` | Opcional: remitente propio de la newsletter (la prueba y la campaña). Cada uno cae al remitente general si no se define |
 | `BREVO_NEWSLETTER_LIST_ID` | Lista de Brevo donde caen las suscripciones y a la que se envía la newsletter |
 | `MODERATION_BLOCKED_TERMS`, `MODERATION_MAX_LINKS` | Reglas de la moderación automática de comentarios (por defecto `spam,scam` y 2 enlaces) |
 | `NEXT_PUBLIC_VERCEL_ANALYTICS` | `true` carga Vercel Web Analytics |
@@ -201,6 +202,12 @@ Cualquiera se suscribe con el formulario del sitio (queda en la lista
 
 Cada correo lleva el enlace de baja de Brevo (`{{ unsubscribe }}`), que exige la
 plataforma. 5 envíos o pruebas por hora por la admin.
+
+El remitente de la newsletter puede ser distinto al del resto de los correos:
+define `BREVO_NEWSLETTER_SENDER_EMAIL` (por ejemplo `newsletter@luminaw.co`) y,
+si quieres, `BREVO_NEWSLETTER_SENDER_NAME`. La prueba usa ese mismo remitente,
+así que sirve para comprobar que Brevo lo acepta. El panel muestra desde qué
+dirección sale.
 
 ### Comentarios
 
@@ -400,7 +407,7 @@ ramas, commits y el checklist de PR están en [`CLAUDE.md`](CLAUDE.md#git).
 | "La subida de imágenes no está disponible todavía" | Faltan `SUPABASE_URL` o `SUPABASE_SERVICE_ROLE_KEY` |
 | La subida falla con "No pudimos guardar la imagen" | El bucket no existe, no se llama como `SUPABASE_STORAGE_BUCKET` o la key no es la `service_role`; el detalle sale en el log del server |
 | La imagen se sube pero no se ve | El bucket no es público |
-| "Brevo no aceptó el envío" al mandar la newsletter | API key o lista incorrectas, remitente sin verificar, o la lista no tiene contactos; revisa el log del server |
+| "Brevo no aceptó el envío" al mandar la newsletter | API key o lista incorrectas, el remitente de la newsletter (o el general) no está aceptado en Brevo, o la lista no tiene contactos; revisa el log del server |
 | Alguien dice que no puede entrar y su cuenta existe | Puede estar suspendida (`/admin/users`); el login lo dice solo si la contraseña es correcta |
 | `/admin` redirige a `/` | El correo de la sesión no coincide con `ADMIN_EMAIL` |
 | Cambié `schema.prisma` y no se refleja | Falta `npx prisma generate` y `npx prisma migrate dev` |

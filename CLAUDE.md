@@ -300,7 +300,9 @@ publicado salen de `src/lib/comments.ts`.
 reactiva y elimina cuentas (al eliminar se borran también sus archivos de
 Storage). `/admin#newsletter` manda la prueba o crea y envía la campaña de Brevo
 de un post publicado (`sendNewsletterAction`; el HTML sale de
-`buildNewsletterHtml`). Home y categorías se paginan en la base
+`buildNewsletterHtml`). La newsletter puede tener su propio remitente
+(`BREVO_NEWSLETTER_SENDER_EMAIL`/`_NAME`, resuelto en `src/lib/senders.ts`); el
+resto de los correos usa `BREVO_SENDER_EMAIL`/`_NAME`. Home y categorías se paginan en la base
 (`src/lib/pagination.ts`, `Pagination`): el filtro y el orden viajan en la URL.
 
 **Componentes.** `Nav`, `PostCard`, `PostRow`, `Comments`, `PostEditor` y los
