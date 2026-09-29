@@ -165,15 +165,14 @@ export default async function PostPage({ params }: { params: Params }) {
               {viewer?.id === post.authorId && <Link href={`/write/${post.id}`}>Editar</Link>}
             </div>
           )}
-          <Link className="article__back" href="/">
-            <IconArrowLeft size={13} stroke={2} /> Volver al blog
-          </Link>
-          <div className="article__cat-row">
+          <div className="article__context">
+            <Link className="article__back" href="/">
+              <IconArrowLeft size={13} stroke={2} /> Volver al blog
+            </Link>
             <Link className="tag" href={`/category/${post.category}`}>
               {summary.categoryName}
             </Link>
             <span className="meta">{fmtDateLong(summary.date)}</span>
-            <span className="meta">·</span>
             <span className="meta">
               <IconClock size={12} stroke={2} style={{ marginRight: '4px', verticalAlign: 'middle' }} />{' '}
               {summary.readMinutes} min de lectura

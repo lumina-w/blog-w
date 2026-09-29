@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 
 import { Footer } from '@/components/Footer';
 import { Nav } from '@/components/Nav';
+import { NavigationTransitions } from '@/components/NavigationTransitions';
 import { ViewerProvider } from '@/components/ViewerProvider';
 import { db } from '@/lib/db';
 import { initials } from '@/lib/format';
@@ -64,6 +65,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           bookmarks={viewer.bookmarks}
           likes={viewer.likes}
         >
+          <NavigationTransitions />
           <Nav
             user={
               user
