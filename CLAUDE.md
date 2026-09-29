@@ -5,14 +5,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Qué es
 
 Blog oficial de Lúmina W (studio de software en Medellín), en `blog.luminaw.co`.
-Blog técnico curado con comunidad: posts, comentarios threaded, perfiles, follow
-y favoritos. Contenido persistido en Postgres (Supabase), no en Markdown.
+IA, diseño y desarrollo de producto, con comunidad: cuentas, likes, guardados,
+comentarios threaded, perfiles y follow. Cualquier cuenta escribe posts, pero
+solo se publican cuando la admin (`ADMIN_EMAIL`) los aprueba. Contenido
+persistido en Postgres (Supabase) como Markdown.
 
 **Stack actual.** Next.js 15 + Prisma + Supabase + NextAuth, desplegado en
-Vercel. El sitio anterior era Astro + Decap CMS; quedan de él el tema visual,
-las imágenes de `public/images/` y los commits viejos del CMS. Si encuentras
-otra referencia al stack anterior, o una inconsistencia entre este archivo y el
-código, señálala en vez de asumir.
+Vercel. El sitio anterior era Astro + Decap CMS; de él quedan las imágenes de
+`public/images/`, el video de `public/videos/`, `prisma/seed/posts/*.md` (los 3
+posts originales) y los commits viejos del CMS. El diseño visual actual viene
+del handoff de Claude Design (`blog/index.html` y sus archivos), no del sitio
+anterior. Si encuentras otra referencia al stack anterior, o una inconsistencia
+entre este archivo y el código, señálala en vez de asumir.
 
 ## Comandos
 
@@ -137,25 +141,45 @@ Valentina a mano.
 Vercel genera un preview deploy automático por PR abierto; no hace falta
 configurarlo a mano salvo que cambie la integración del repo.
 
-**Migraciones solo en producción.** `package.json` tiene un script
+**Migraciones y seed solo en producción.** `package.json` tiene un script
 `vercel-build` que Vercel usa automático en vez de `build`, sin configurar nada
-en el dashboard. Corre `prisma migrate deploy` contra `DIRECT_URL` solo cuando
-`VERCEL_ENV` es `production` (el deploy de `main`) y después `next build`, así
-que producción nunca queda con schema desactualizado. Los previews (PRs, `dev`,
-`stg`) solo compilan: una migración de un PR sin mergear no toca ninguna base, y
-el preview no necesita `DIRECT_URL` para compilar. Sin `DATABASE_URL`/`DIRECT_URL`,
-el deploy de producción falla a propósito. `npm run build` (el
-que corre CI) sigue sin tocar la base de datos, a propósito: no tiene
-`DATABASE_URL`/`DIRECT_URL` configurados como secret y no debería
-necesitarlos para verificar que el código compila.
+en el dashboard. Corre `prisma migrate deploy` contra `DIRECT_URL` y después
+`node prisma/seed.mjs` solo cuando `VERCEL_ENV` es `production` (el deploy de
+`main`), y luego `next build`, así que producción nunca queda con schema
+desactualizado. El seed migra los posts de `prisma/seed/posts` únicamente si la
+tabla `Post` está vacía, así que en la práctica corre una vez y no pisa
+ediciones. Los previews (PRs, `dev`, `stg`) solo compilan: una migración de un
+PR sin mergear no toca ninguna base, y el preview no necesita `DIRECT_URL` para
+compilar. Sin `DATABASE_URL`/`DIRECT_URL`, el deploy de producción falla a
+propósito. `npm run build` (el que corre CI) sigue sin tocar la base de datos, a
+propósito: no tiene `DATABASE_URL`/`DIRECT_URL` configurados como secret y no
+debería necesitarlos para verificar que el código compila (por eso el layout es
+`force-dynamic`).
 
 ## Seguridad
 
 Los secrets (`DATABASE_URL`, `DIRECT_URL`, `NEXTAUTH_SECRET`, credenciales
-OAuth de GitHub/Google, keys de Supabase, `BREVO_API_KEY`, `ADMIN_EMAIL`)
-viven en `.env.local` (no versionado) y en las env vars de Vercel en
-producción. `.env.local.example` documenta las variables requeridas sin
+OAuth de Google/GitHub/LinkedIn, keys de Supabase, `BREVO_API_KEY`,
+`ADMIN_EMAIL`) viven en `.env.local` (no versionado) y en las env vars de Vercel
+en producción. `.env.local.example` documenta las variables requeridas sin
 valores reales; que siga así.
+
+Reglas que no se rompen al tocar auth o contenido:
+
+- Los permisos (admin, autoría) se leen de la base con `getCurrentUser()`
+  (`src/lib/session.ts`), nunca del JWT.
+- El cuerpo de un post es Markdown que pasa por `rehype-sanitize`
+  (`MarkdownBody`). No agregues `dangerouslySetInnerHTML` ni amplíes el schema
+  de sanitize sin motivo. Los comentarios no admiten HTML.
+- Los tokens de verificación, reset e invitación se guardan hasheados
+  (SHA-256); el token plano solo viaja en el link.
+- Un OAuth solo entra si el proveedor confirma el correo como verificado
+  (`signIn` en `src/lib/auth.ts`); es lo que hace seguro
+  `allowDangerousEmailAccountLinking`.
+- Nunca incluyas `author: true` a secas en una consulta que llegue a un client
+  component o a una respuesta HTTP: usa `publicAuthorSelect` (`src/lib/db.ts`),
+  porque el `User` completo trae `email` y `passwordHash`.
+- No hay rate limiting en las rutas de registro, reset ni comentarios.
 
 Si conectás Supabase desde el marketplace nativo de Vercel, la integración
 arma sus propias env vars (`POSTGRES_URL`, `POSTGRES_PRISMA_URL`, etc.) con
@@ -166,15 +190,19 @@ copiados del connection string real.
 ## Base de datos
 
 PostgreSQL vía Supabase, con Prisma como ORM. El schema vive en
-`prisma/schema.prisma`: `User` (con `username` único), `Post`, `Comment`
-(threaded vía `parentId`), `Favorite`, `Follow`, `Notification`, `Invitation`
-(registro de invitaciones), más `Account`/`Session`/`VerificationToken` para
-NextAuth. Tras tocar el schema corre `npx prisma generate` y
+`prisma/schema.prisma`: `User` (con `username` único, `passwordHash` opcional y
+contadores de bloqueo), `Post` (Markdown, `status`: `draft`, `pending`,
+`published`, `rejected`; `featured`, `tags`, `reviewNote`), `Comment` (threaded
+vía `parentId`), `Like`, `Favorite` (el "Guardar"), `Follow`, `Notification`
+(con `message` y `link` ya resueltos), `Invitation` (guarda el hash del token),
+más `Account`/`Session`/`VerificationToken` para NextAuth (este último también
+guarda los tokens de verificación y reset, con `identifier` `verify:<email>` o
+`reset:<email>`). Tras tocar el schema corre `npx prisma generate` y
 `npx prisma migrate dev --name <descripcion>`.
 
 El datasource usa dos conexiones: `DATABASE_URL` (pooled vía pgbouncer, la
-usa la app en runtime) y `DIRECT_URL` (directa, la usan `prisma migrate` y
-`vercel-build`; pgbouncer en modo transacción no soporta los prepared
+usa la app en runtime) y `DIRECT_URL` (directa, la usan `prisma migrate`, el
+seed y `vercel-build`; pgbouncer en modo transacción no soporta los prepared
 statements que necesitan las migraciones).
 
 ## Comandos permitidos sin confirmación
@@ -188,72 +216,93 @@ de solo lectura (`git status`, `git log`, `git diff`, `ls`, `find`, `grep`,
 | Capa | Tecnología |
 |---|---|
 | Framework | Next.js 15 (App Router), TypeScript |
-| Estilos | Tailwind CSS 4 |
+| Estilos | CSS del design system en `globals.css` + Tailwind CSS 4 (sin preflight) |
 | Base de datos | PostgreSQL (Supabase) vía Prisma ORM |
-| Auth | NextAuth.js: GitHub, Google (sin password; alta por invitación) |
-| Storage | Supabase Storage (imágenes) |
-| Email transaccional | Brevo |
+| Auth | NextAuth.js: email y contraseña, Google, GitHub, LinkedIn |
+| Contenido | Markdown (GFM) con `react-markdown`, `remark-gfm`, `rehype-raw`, `rehype-sanitize` |
+| Storage | Supabase Storage (reservado; hoy las portadas y fotos son URLs) |
+| Email | Brevo: verificación, reset, notificaciones y newsletter |
 | Deploy | Vercel |
 
 ## Arquitectura
 
-**App Router en `src/app/`.** `page.tsx` (home), `posts/[slug]/page.tsx`
-(artículo), `profile/[username]/page.tsx` (perfil, por `username` no por
-`id`), `admin/compose/page.tsx` (editor, solo `ADMIN_EMAIL`),
-`auth/signin/page.tsx` (login OAuth), `auth/invite/[token]/page.tsx`
-(aceptar invitación). Las API routes viven en `src/app/api/*/route.ts`:
-`posts`, `posts/[id]`, `comments`, `favorites`, `follow/[userId]`, y
-`auth/[...nextauth]`.
+**App Router en `src/app/`.** `page.tsx` (home), `posts/[slug]` (artículo),
+`category/[id]`, `profile/[username]` (autor, por `username` no por `id`),
+`search`, `write` y `write/[id]` (editor), `me` (cuenta: mis posts, guardados,
+perfil, contraseña), `notifications`, `admin` (aprobación, destacado,
+invitaciones, solo `ADMIN_EMAIL`), `auth/*` (signin, register, verify, forgot,
+reset, invite/[token]) y `rss.xml`. Las API routes viven en
+`src/app/api/*/route.ts`: `posts`, `posts/[id]`, `comments`, `comments/[id]`,
+`likes`, `favorites`, `follow/[userId]`, `search`, `newsletter` y
+`auth/[...nextauth]`. Registro, verificación, perfil y panel admin usan server
+actions (`src/app/**/actions.ts`).
 
-**Auth.** No hay password. `src/lib/auth.ts` configura NextAuth con
-`PrismaAdapter`, sesión JWT, y dos providers OAuth: GitHub y Google, con
-`allowDangerousEmailAccountLinking` porque el `User` se crea antes del primer
-login (ver invitación). Alta de cuentas: Valentina inserta una fila en
-`Invitation` (generarla desde un panel admin es Phase 2, por ahora a mano);
-la persona invitada entra a `/auth/invite/[token]`, define `name` y
-`username`, y el server action en `actions.ts` de esa ruta crea el `User`,
-marca la invitación usada, y mintea la cookie de sesión de NextAuth a mano
-(`next-auth/jwt`'s `encode`) porque no hay provider de credenciales para
-loguearla. Un login posterior por GitHub/Google con el mismo email se
-vincula a esa cuenta ya creada. Solo el usuario cuyo email coincide con
-`ADMIN_EMAIL` puede publicar posts desde `/admin/compose`.
+**Auth.** `src/lib/auth.ts` configura NextAuth con `PrismaAdapter` (con
+`createUser`, `getUserByEmail` y `linkAccount` sobrescritos porque el `User`
+exige `username` y usa `avatar` en vez de `image`), sesión JWT y cuatro formas
+de entrar: credenciales (bcrypt, bloqueo de 15 minutos tras 5 intentos) y los
+providers Google, GitHub y LinkedIn (OpenID Connect), estos tres con
+`allowDangerousEmailAccountLinking`. Solo se registran los providers con sus
+variables definidas. El registro con contraseña crea la cuenta sin verificar y
+manda un link por Brevo; se activa en `/auth/verify` con el link más la
+contraseña. La invitación (`/admin` genera el link, `/auth/invite/[token]` lo
+consume) solo precarga el correo y lo da por verificado; no da permisos extra.
+Detalle en el README, sección Auth.
 
-**Componentes.** `Navbar` y `AuthorCard` son client components (usan
-`useSession`); el resto de páginas son server components que consultan Prisma
-directo (`src/lib/db.ts`).
+**Publicación.** Cualquier cuenta escribe en `/write`. "Enviar a revisión" deja
+el post en `pending` y notifica a la admin dentro del blog; la admin aprueba o
+devuelve (con nota) desde `/admin` y el autor recibe una notificación. No hay
+correos en ese flujo. Editar un post publicado lo devuelve a `pending`. La admin
+publica directo. La lógica vive en `src/lib/post-write.ts`.
+
+**Componentes.** `Nav`, `PostCard`, `PostRow`, `Comments`, `PostEditor` y los
+formularios son client components; las páginas son server components que
+consultan Prisma directo (`src/lib/db.ts`, `src/lib/posts.ts`). El estado del
+lector (qué posts guardó o dio like) llega desde el layout al `ViewerProvider`.
+El nav, el footer y el `ViewerProvider` salen de la base en cada request
+(`export const dynamic = 'force-dynamic'` en `layout.tsx`).
 
 **Alias `@/`** apunta a `src/` (`tsconfig.json`). Úsalo en imports en vez de
 rutas relativas.
 
-**Tema.** Los tokens de diseño (colores, tipografías) viven en el bloque
-`@theme` de `src/styles/globals.css`, heredados 1:1 del sitio anterior en Astro:
-azul `#407bff`, navy `#1b1f28`, light blue `#dee9ff`. Tipografías: Poppins
-(headings), Raleway (body), cargadas con `next/font/google` en
-`src/app/layout.tsx`. No hay `tailwind.config.ts` con la paleta: si necesitas un
-color o una fuente, mira o añade en `globals.css`.
+**Tema.** El diseño viene del handoff de Claude Design y se respeta al pixel.
+`src/styles/globals.css` trae los tokens (`--brand-blue #407bff`,
+`--brand-dark #1b1f28`, `--brand-light #dee9ff`, fondo `#fafafa`, radios 0/2/4,
+cero sombras) y las clases del prototipo (`.nav`, `.post-card`, `.prose`...)
+portadas tal cual; las pantallas que el diseño no cubre (auth, editor, cuenta,
+admin) usan las mismas primitivas, al final del archivo. Tipografías: Cabinet
+Grotesk (display) y Switzer (cuerpo) desde Fontshare, cargadas en el `<head>`
+de `layout.tsx`. Tailwind se importa sin preflight a propósito. No hay
+`tailwind.config.ts` con la paleta.
 
 ## Contenido
 
-Los posts se crean y editan desde `/admin/compose`, no como archivos. Categorías
-válidas (`src/types/index.ts`, `POST_CATEGORIES`): `desarrollo`, `saas`,
-`seguridad`, `agroindustria`, `casos-estudio`, `opinion`. Estado: `draft` o
-`published`; solo se listan los `published`, ordenados por `publishedAt`
-descendente. El slug se genera automático desde el título (`slugify` en
-`src/lib/utils.ts`, normaliza acentos). El read time se calcula on the fly desde
-el body (`calculateReadTime`, mínimo 3 min), no se persiste.
+Los posts se crean y editan desde `/write`, no como archivos. Categorías
+válidas (`src/lib/categories.ts`, `CATEGORIES`): `ia`, `producto`, `diseno`,
+`desarrollo`, `seguridad`. Estado: `draft`, `pending`, `published` o `rejected`;
+solo se listan los `published`, ordenados por `publishedAt` descendente. El slug
+se genera automático desde el título (`slugify` en `src/lib/utils.ts`,
+normaliza acentos) y se congela una vez publicado. El read time se calcula on
+the fly desde el body (`calculateReadTime`, mínimo 3 min), no se persiste. Los
+encabezados `##` y `###` arman la tabla de contenidos (`extractToc`).
 
 Los tres posts que existían como Markdown en el sitio Astro (`welcome`,
-`terracore`, `forgotten-portal-pentesting-dockerlabs`) no se migraron
-automáticamente a la base de datos; hay que reingresarlos manualmente vía el
-editor una vez haya un proyecto de Supabase conectado.
+`terracore`, `forgotten-portal-pentesting-dockerlabs`) viven en
+`prisma/seed/posts/*.md` y `prisma/seed.mjs` los carga en el deploy de
+producción. Sus URLs viejas (`/<slug>`) redirigen a `/posts/<slug>`
+(`next.config.ts`).
 
-Las imágenes de posts se suben a Supabase Storage; las de marca (logo, iconos)
-siguen en `public/`.
+Los posts no tienen portada por ahora: sin imagen se dibuja el arte geométrico
+del diseño (`CoverArt`, `coverFor` en `src/lib/cover.ts`). El campo de portada
+acepta una URL `https://` o una ruta `/images/...`. Las imágenes de marca (logo,
+iconos) viven en `public/`.
 
 ## Restricciones
 
 - No metas la paleta ni las fuentes en `tailwind.config.ts`: el tema vive en
-  `@theme` dentro de `globals.css`.
+  `globals.css`.
+- No cambies el diseño por tu cuenta: los estilos del prototipo se portan tal
+  cual. Si algo del diseño no encaja, señálalo.
 - El copy del sitio va en español.
 - No hagas push ni merge directo a `main`, `stg` ni `dev` (ver sección Git):
   `main` dispara deploy a producción.

@@ -1,49 +1,45 @@
-import { getServerSession } from 'next-auth';
 import { NextRequest, NextResponse } from 'next/server';
 
-import { authOptions } from '@/lib/auth';
+import { apiUser, jsonError } from '@/lib/api';
 import { sendFollowNotification } from '@/lib/brevo';
 import { db } from '@/lib/db';
-import { consumeRateLimit } from '@/lib/rate-limit';
+import { notify } from '@/lib/notify';
 
-export async function POST(_request: NextRequest, { params }: { params: Promise<{ userId: string }> }) {
-  const session = await getServerSession(authOptions);
-  if (!session) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-  if (!(await consumeRateLimit(`follow:user:${session.user.id}`, 30, 60 * 60 * 1000)).allowed) {
-    return NextResponse.json({ error: 'demasiadas solicitudes' }, { status: 429 });
-  }
+type Params = { params: Promise<{ userId: string }> };
+
+export async function POST(_request: NextRequest, { params }: Params) {
+  const user = await apiUser();
+  if (user instanceof NextResponse) return user;
 
   const { userId } = await params;
-  if (userId === session.user.id) return NextResponse.json({ error: 'cannot follow yourself' }, { status: 400 });
+  if (userId === user.id) return jsonError('No puedes seguir tu propia cuenta.', 400);
 
-  const following = await db.user.findUnique({ where: { id: userId }, select: { id: true, email: true } });
-  if (!following) return NextResponse.json({ error: 'not found' }, { status: 404 });
+  const target = await db.user.findUnique({ where: { id: userId }, select: { id: true, email: true } });
+  if (!target) return jsonError('Usuario no encontrado.', 404);
 
-  const follow = await db.follow.create({
-    data: { followerId: session.user.id, followingId: userId },
+  const existing = await db.follow.findUnique({
+    where: { followerId_followingId: { followerId: user.id, followingId: userId } },
   });
+  if (existing) return NextResponse.json({ ok: true });
 
-  await db.notification.create({
-    data: { userId, type: 'follow', referenceId: follow.id },
+  const follow = await db.follow.create({ data: { followerId: user.id, followingId: userId } });
+  await notify({
+    userIds: [userId],
+    actorId: user.id,
+    type: 'follow',
+    referenceId: follow.id,
+    message: `${user.name} empezó a seguirte.`,
+    link: `/profile/${user.username}`,
   });
-
-  await sendFollowNotification({
-    to: following.email,
-    followerName: session.user.name ?? 'Alguien',
-    followerUsername: session.user.username,
-  });
-
-  return NextResponse.json(follow, { status: 201 });
+  await sendFollowNotification({ to: target.email, followerName: user.name, followerUsername: user.username });
+  return NextResponse.json({ ok: true }, { status: 201 });
 }
 
-export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ userId: string }> }) {
-  const session = await getServerSession(authOptions);
-  if (!session) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+export async function DELETE(_request: NextRequest, { params }: Params) {
+  const user = await apiUser();
+  if (user instanceof NextResponse) return user;
 
   const { userId } = await params;
-  await db.follow.delete({
-    where: { followerId_followingId: { followerId: session.user.id, followingId: userId } },
-  });
-
+  await db.follow.deleteMany({ where: { followerId: user.id, followingId: userId } });
   return NextResponse.json({ ok: true });
 }

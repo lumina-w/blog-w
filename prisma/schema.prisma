@@ -19,13 +19,22 @@ model User {
   username      String    @unique
   name          String
   avatar        String?
+  // Línea corta bajo el nombre en la byline y la tarjeta de autor
+  // (ej. "Fundadora · Lúmina W").
+  headline      String?
   bio           String?
-  links         Json? // {twitter, github, website}
+  links         Json? // {website, linkedin, github, x}
   emailVerified DateTime?
 
-  // Auth por invitación (MVP, sin password): token temporal para aceptar
-  // la cuenta en /auth/invite/[token]. Login real es GitHub/Google OAuth,
-  // vinculado por email al aceptar la invitación.
+  // Login con email y contraseña (bcrypt). Null si la cuenta solo entra por
+  // OAuth (Google, GitHub, LinkedIn).
+  passwordHash     String?
+  // Bloqueo temporal tras varios intentos fallidos de contraseña.
+  failedLoginCount Int       @default(0)
+  lockedUntil      DateTime?
+
+  // Campos del flujo de invitación anterior, sin uso: el token vive en
+  // `Invitation`.
   inviteToken   String?   @unique
   inviteExpires DateTime?
 
@@ -34,6 +43,7 @@ model User {
   posts         Post[]
   comments      Comment[]
   favorites     Favorite[]
+  likes         Like[]
   followers     Follow[]       @relation("following")
   following     Follow[]       @relation("follower")
   notifications Notification[]
@@ -41,17 +51,17 @@ model User {
   updatedAt     DateTime       @updatedAt
 }
 
-// Registro de invitaciones creadas por Valentina. La generación/listado de
-// invitaciones (panel admin) queda para Phase 2; por ahora se insertan a
-// mano. El token vive acá (no solo en User.inviteToken) para poder invitar
-// un email antes de que exista el User, y para llevar el historial de uso.
+// Invitaciones creadas por el admin desde /admin. La invitación solo precarga
+// el email en el registro (y lo da por verificado, porque el link llegó a ese
+// correo); no da permisos extra: los posts de una cuenta invitada también
+// pasan por aprobación. `token` guarda el hash SHA-256, nunca el token plano.
 model Invitation {
   id        String   @id @default(cuid())
   email     String   @unique
   token     String   @unique
   used      Boolean  @default(false)
   userId    String? // se completa cuando se acepta la invitación
-  createdBy String // id del usuario que la generó (Valentina)
+  createdBy String // id del usuario que la generó (admin)
   createdAt DateTime @default(now())
   expiresAt DateTime // +7 días por defecto
 }
@@ -61,14 +71,22 @@ model Post {
   slug        String     @unique
   title       String
   description String
-  body        String
-  cover       String // Supabase Storage URL
-  category    String // enum simulado: desarrollo, saas, seguridad, agroindustria, casos-estudio, opinion
-  status      String     @default("draft") // draft, published
+  body        String // Markdown
+  cover       String? // URL de imagen; sin portada se usa el arte geométrico del diseño
+  category    String // ver CATEGORIES en src/lib/categories.ts
+  tags        String[]   @default([])
+  // draft: solo lo ve el autor. pending: esperando aprobación del admin.
+  // published: público. rejected: devuelto al autor con `reviewNote`.
+  status      String     @default("draft")
+  featured    Boolean    @default(false)
+  reviewNote  String?
+  submittedAt DateTime?
+  reviewedAt  DateTime?
   author      User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
   authorId    String
   comments    Comment[]
   favorites   Favorite[]
+  likes       Like[]
   createdAt   DateTime   @default(now())
   publishedAt DateTime?
   updatedAt   DateTime   @updatedAt
@@ -79,26 +97,23 @@ model Post {
 }
 
 model Comment {
-  id               String    @id @default(cuid())
-  body             String
-  post             Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
-  postId           String
-  author           User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  authorId         String
-  parent           Comment?  @relation("replies", fields: [parentId], references: [id], onDelete: Cascade)
-  parentId         String?
-  replies          Comment[] @relation("replies")
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-  status           String    @default("published") // published, pending, rejected
-  moderationReason String?
-  moderatedAt      DateTime?
+  id        String    @id @default(cuid())
+  body      String
+  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId    String
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId  String
+  parent    Comment?  @relation("replies", fields: [parentId], references: [id], onDelete: Cascade)
+  parentId  String?
+  replies   Comment[] @relation("replies")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@index([postId])
   @@index([parentId])
-  @@index([status])
 }
 
+// Favorito = "Guardar" (icono de marcador en el diseño).
 model Favorite {
   id        String   @id @default(cuid())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -108,6 +123,19 @@ model Favorite {
   createdAt DateTime @default(now())
 
   @@unique([userId, postId])
+}
+
+// Like = "Me gusta" (icono de corazón en el diseño).
+model Like {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId    String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, postId])
+  @@index([postId])
 }
 
 model Follow {
@@ -125,8 +153,13 @@ model Notification {
   id          String   @id @default(cuid())
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId      String
-  type        String // reply, follow, favorite
-  referenceId String // comment/follow/favorite ID
+  // reply, follow, favorite, like, post_pending, post_approved, post_rejected
+  type        String
+  referenceId String // id del comentario/follow/favorito/like/post
+  // Texto y destino ya resueltos al crear la notificación, para listarlas
+  // sin volver a consultar cada referencia.
+  message     String?
+  link        String?
   read        Boolean  @default(false)
   createdAt   DateTime @default(now())
 
@@ -161,17 +194,13 @@ model Session {
   expires      DateTime
 }
 
+// Tokens de verificación de correo y de restablecimiento de contraseña.
+// `identifier` es "verify:<email>" o "reset:<email>"; `token` guarda el hash
+// SHA-256 del token que viaja en el link.
 model VerificationToken {
   identifier String
   token      String   @unique
   expires    DateTime
 
   @@unique([identifier, token])
-}
-
-model RateLimit {
-  key       String   @id
-  count     Int      @default(0)
-  resetAt   DateTime
-  updatedAt DateTime @updatedAt
 }

@@ -1,23 +1,50 @@
-'use client';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
 
-import { signIn } from 'next-auth/react';
+import { AuthShell } from '@/components/auth/AuthShell';
+import { OAuthButtons } from '@/components/auth/OAuthButtons';
+import { SignInForm } from '@/components/auth/SignInForm';
+import { enabledOAuthProviders } from '@/lib/auth';
+import { getCurrentUser } from '@/lib/session';
+import { safeCallbackUrl } from '@/lib/utils';
 
-export default function SignInPage() {
+export const metadata: Metadata = { title: 'Iniciar sesión', robots: { index: false } };
+
+type SearchParams = Promise<{ callbackUrl?: string; error?: string; email?: string; reset?: string }>;
+
+export default async function SignInPage({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  const callbackUrl = safeCallbackUrl(params.callbackUrl);
+  if (await getCurrentUser()) redirect(callbackUrl);
+
   return (
-    <div className="mx-auto flex max-w-sm flex-col gap-8 px-4 pt-24 pb-24 sm:px-6">
-      <h1 className="text-center font-heading text-3xl font-bold text-text-primary">Entrar</h1>
-      <p className="text-center text-sm text-text-muted">
-        El acceso es solo por invitación. Si ya aceptaste tu invitación, entra con la misma cuenta.
-      </p>
-
-      <div className="flex flex-col gap-3">
-        <button type="button" onClick={() => signIn('github')} className="btn-ghost justify-center">
-          Continuar con GitHub
-        </button>
-        <button type="button" onClick={() => signIn('google')} className="btn-ghost justify-center">
-          Continuar con Google
-        </button>
-      </div>
-    </div>
+    <AuthShell
+      kicker="Cuenta"
+      title={
+        <>
+          Inicia <em>sesión</em>.
+        </>
+      }
+      sub="Para dar like, guardar, comentar y publicar posts."
+      foot={
+        <>
+          ¿No tienes cuenta?{' '}
+          <Link href={`/auth/register?callbackUrl=${encodeURIComponent(callbackUrl)}`}>Crear cuenta</Link>
+        </>
+      }
+    >
+      <SignInForm
+        callbackUrl={callbackUrl}
+        initialEmail={params.email ?? ''}
+        initialError={params.error}
+        initialMessage={params.reset ? 'Contraseña actualizada. Ya puedes iniciar sesión.' : undefined}
+      />
+      {enabledOAuthProviders.length > 0 && (
+        <div className="auth__card" style={{ marginTop: '12px', gap: '12px' }}>
+          <OAuthButtons providers={enabledOAuthProviders} callbackUrl={callbackUrl} />
+        </div>
+      )}
+    </AuthShell>
   );
 }

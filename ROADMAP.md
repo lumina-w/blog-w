@@ -2,14 +2,18 @@
 
 ## Phase 1: MVP (Current) — Sept 2026
 
-**Goal:** Curated community blog with posts, comments, profiles.
+**Goal:** Community blog with accounts, curated publishing and the new design.
 
 **Features:**
-- ✅ Posts (publish, edit, delete)
+- ✅ Posts in Markdown (write, edit, delete) with admin approval
+- ✅ Accounts: email + password (verified by Brevo), Google, GitHub, LinkedIn, invitations
+- ✅ Likes, saves, share (WhatsApp, Facebook, X, LinkedIn, Instagram via native share)
 - ✅ Comments (nested threads, reply)
 - ✅ User profiles (public, follow, bio)
-- ✅ Notifications (email on reply/follow/favorite)
-- ✅ Invitations (token-based, Valentina controls access)
+- ✅ In-blog notifications (replies, likes, saves, follows, approval status)
+- ✅ Search (⌘K + /search), categories, RSS, newsletter signup (Brevo list)
+- ✅ Admin panel: approve/return posts, pick the featured post, generate invitations
+- ✅ Posts of the old Astro site migrated to the database (seed)
 
 **Target:** 50–100 early users, weekly posts.
 
@@ -21,15 +25,12 @@
 
 | Feature | Priority | Effort | Owner |
 |---|---|---|---|
-| Search (database query) | ✅ | Done | Dev |
-| Category filters | ✅ | Done | Dev |
-| Table of contents | Medium | Low | Dev |
-| Newsletter (Brevo) | ✅ | Done, requires Brevo list ID | Dev + Brevo |
-| RSS feed | ✅ | Done | Dev |
-| Reading progress bar | ✅ | Done | Dev |
-| Save for later (read list) | Medium | Low | Dev |
-| Related posts | Low | Medium | Dev |
-| Invite generation UI (Valentina self-serve) | ✅ | Done | Dev |
+| Post covers and avatars uploaded to Supabase Storage | High | Medium | Dev |
+| Rate limiting on sign-up, reset and comments | High | Low | Dev |
+| Newsletter send flow (Brevo campaign on publish) | Medium | Medium | Dev + Brevo |
+| Related posts by tags | Low | Medium | Dev |
+| Comment moderation UI | Medium | Medium | Dev |
+| Real covers for the migrated posts | Medium | Low | Valentina |
 
 **Target:** Better content discoverability, reader engagement metrics.
 
@@ -83,9 +84,9 @@
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Low engagement post-launch | High | Seeding content, community outreach |
-| Spam/toxicity in comments | Medium | Pre-moderation + auto-flag patterns |
+| Spam/toxicity in comments | Medium | Only signed-in accounts comment; moderation UI in Phase 2 |
 | Supabase capacity | Low | Monitor usage, scale plan if needed |
-| Auth issues (OAuth token rotation) | Medium | Regular testing, keep `allowDangerousEmailAccountLinking` scoped to invite-provisioned accounts only |
+| Auth issues (OAuth token rotation) | Medium | Regular testing; OAuth only accepts provider-verified emails, which is what makes `allowDangerousEmailAccountLinking` safe |
 
 ---
 

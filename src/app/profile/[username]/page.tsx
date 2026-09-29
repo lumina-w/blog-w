@@ -1,78 +1,142 @@
-import { getServerSession } from 'next-auth';
-import Image from 'next/image';
+import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 
-import { PostCard } from '@/components/PostCard';
-import { authOptions } from '@/lib/auth';
+import { Avatar } from '@/components/Avatar';
+import { FollowButton } from '@/components/FollowButton';
+import { IconGithub, IconLinkedin, IconPen, IconRSS, IconShare } from '@/components/icons';
+import { Newsletter } from '@/components/Newsletter';
+import { PostRow } from '@/components/PostRow';
 import { db, publicAuthorSelect } from '@/lib/db';
-import type { PostWithAuthor } from '@/types';
+import { initials, yearOf } from '@/lib/format';
+import { getPublishedPosts } from '@/lib/posts';
+import { getCurrentUser } from '@/lib/session';
 
-export const dynamic = 'force-dynamic';
+type Links = { website?: string; linkedin?: string; github?: string; x?: string };
 
-export default async function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
-  const { username } = await params;
-  const session = await getServerSession(authOptions);
+const getProfile = cache((username: string) =>
+  db.user.findUnique({ where: { username }, select: publicAuthorSelect }),
+);
 
-  const user = await db.user.findUnique({ where: { username }, select: publicAuthorSelect });
+type Params = Promise<{ username: string }>;
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const user = await getProfile((await params).username);
+  return user ? { title: user.name, description: user.bio ?? undefined } : { title: 'Perfil no encontrado' };
+}
+
+function safeUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export default async function ProfilePage({ params }: { params: Params }) {
+  const user = await getProfile((await params).username);
   if (!user) notFound();
 
-  const [posts, followersCount, followingCount] = await Promise.all([
-    db.post.findMany({
-      where: { authorId: user.id, status: 'published' },
-      orderBy: { publishedAt: 'desc' },
-      include: { author: { select: publicAuthorSelect } },
-    }) as Promise<PostWithAuthor[]>,
-    db.follow.count({ where: { followingId: user.id } }),
-    db.follow.count({ where: { followerId: user.id } }),
-  ]);
-
-  const isSelf = session?.user?.id === user.id;
+  const [posts, viewer] = await Promise.all([getPublishedPosts({ authorId: user.id }), getCurrentUser()]);
+  const isFollowing = viewer
+    ? Boolean(
+        await db.follow.findUnique({
+          where: { followerId_followingId: { followerId: viewer.id, followingId: user.id } },
+        }),
+      )
+    : false;
+  const isSelf = viewer?.id === user.id;
+  const links = (user.links ?? {}) as Links;
+  const linkedin = safeUrl(links.linkedin);
+  const github = safeUrl(links.github);
+  const website = safeUrl(links.website);
+  const minutes = posts.reduce((s, p) => s + p.readMinutes, 0);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 pt-16 pb-24 sm:px-6">
-      <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
-        {user.avatar && (
-          <Image
-            src={user.avatar}
-            alt={user.name}
-            width={112}
-            height={112}
-            className="h-28 w-28 rounded-full object-cover"
-          />
-        )}
-        <div>
-          <h1 className="font-heading text-3xl font-bold text-text-primary">{user.name}</h1>
-          {user.bio && <p className="mt-2 max-w-xl text-text-muted">{user.bio}</p>}
-          {isSelf && <span className="mt-2 inline-block text-xs text-text-muted">Este es tu perfil</span>}
-        </div>
-      </div>
-
-      <div className="mt-8 flex justify-center gap-8 border-y border-light py-4 sm:justify-start">
-        <div className="text-center">
-          <p className="font-heading text-lg font-semibold text-text-primary">{posts.length}</p>
-          <p className="text-xs text-text-muted uppercase">Posts</p>
-        </div>
-        <div className="text-center">
-          <p className="font-heading text-lg font-semibold text-text-primary">{followersCount}</p>
-          <p className="text-xs text-text-muted uppercase">Seguidores</p>
-        </div>
-        <div className="text-center">
-          <p className="font-heading text-lg font-semibold text-text-primary">{followingCount}</p>
-          <p className="text-xs text-text-muted uppercase">Siguiendo</p>
-        </div>
-      </div>
-
-      <div className="mt-12">
-        {posts.length === 0 ? (
-          <p className="text-center text-text-muted">Aún no hay posts publicados.</p>
-        ) : (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            {posts.map((post) => (
-              <PostCard key={post.id} post={post} />
-            ))}
+    <>
+      <section className="section-hero">
+        <div className="container">
+          <div className="section-hero__kicker">Autor</div>
+          <div className="author-hero">
+            <div>
+              <div className="author-hero__head">
+                <Avatar name={user.name} initials={initials(user.name)} avatar={user.avatar} size="xl" />
+                <div>
+                  <h1 className="author-hero__h">{user.name}</h1>
+                  {user.headline && <div className="author-hero__role">{user.headline}</div>}
+                </div>
+              </div>
+              {user.bio && <p className="author-hero__bio">{user.bio}</p>}
+              <div style={{ display: 'flex', gap: '8px', marginTop: '24px', flexWrap: 'wrap' }}>
+                {isSelf ? (
+                  <Link className="icon-btn plain" href="/me">
+                    <IconPen size={14} /> Editar perfil
+                  </Link>
+                ) : (
+                  <FollowButton userId={user.id} initialFollowing={isFollowing} />
+                )}
+                {linkedin && (
+                  <a className="icon-btn plain" href={linkedin} target="_blank" rel="noopener noreferrer">
+                    <IconLinkedin size={14} /> LinkedIn
+                  </a>
+                )}
+                {github && (
+                  <a className="icon-btn plain" href={github} target="_blank" rel="noopener noreferrer">
+                    <IconGithub size={14} /> GitHub
+                  </a>
+                )}
+                {website && (
+                  <a className="icon-btn plain" href={website} target="_blank" rel="noopener noreferrer">
+                    <IconShare size={14} /> Sitio web
+                  </a>
+                )}
+                <a className="icon-btn plain" href="/rss.xml">
+                  <IconRSS size={14} /> RSS
+                </a>
+              </div>
+            </div>
+            <div className="author-hero__stats">
+              <div className="author-hero__stat">
+                <div className="author-hero__stat-num">{posts.length}</div>
+                <div className="author-hero__stat-label">Posts</div>
+              </div>
+              <div className="author-hero__stat">
+                <div className="author-hero__stat-num">{minutes}</div>
+                <div className="author-hero__stat-label">Minutos</div>
+              </div>
+              <div className="author-hero__stat">
+                <div className="author-hero__stat-num">{yearOf(user.createdAt)}</div>
+                <div className="author-hero__stat-label">Desde</div>
+              </div>
+            </div>
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="container">
+          <div className="sect-head">
+            <div>
+              <h2>Posts de {user.name.split(' ')[0]}</h2>
+              <p className="sect-head__lead">Ordenados del más reciente al más antiguo.</p>
+            </div>
+          </div>
+          {posts.length > 0 ? (
+            <div className="post-list">
+              {posts.map((p) => (
+                <PostRow key={p.id} post={p} />
+              ))}
+            </div>
+          ) : (
+            <p className="empty">Todavía no hay posts publicados.</p>
+          )}
+        </div>
+      </section>
+
+      <Newsletter />
+    </>
   );
 }

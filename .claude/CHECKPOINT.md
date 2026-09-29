@@ -1,112 +1,101 @@
-# Checkpoint — Blog Lúmina W MVP
+# Checkpoint — Blog W
 
-**Last updated:** 2026-09-23
-**Base commit:** `a0a4525` (`dev`, after PR #18 merged)
+**Last updated:** 2026-09-29
+**Branch:** `claude/migrate-next-auth-0l2x22` (PR into `dev`)
 
 ## What's Done ✅
 
-- [x] Next.js 15 scaffold (App Router, TypeScript)
-- [x] Prisma schema (`User` with `username`, `Post`, `Comment`, `Follow`,
-      `Favorite`, `Notification`, `Invitation`, plus NextAuth's `Account`/
-      `Session`/`VerificationToken`)
-- [x] Supabase client for Storage (`src/lib/supabase.ts`) — not wired to a
-      real project yet, see Pending
-- [x] NextAuth.js: GitHub + Google OAuth, invite-token flow (no password)
-- [x] Database migrations generated and applied against a local Postgres
-      (`init` + `add_username_invitation`)
-- [x] Components: `Navbar`, `Footer`, `PostCard`, `AuthorCard`,
-      `CommentThread`, `ComposeForm`, `InviteForm`
-- [x] Pages: home, `/posts/[slug]`, `/profile/[username]`, `/admin/compose`,
-      `/auth/signin`, `/auth/invite/[token]`
-- [x] API routes: `posts`, `posts/[id]`, `comments`, `favorites`,
-      `follow/[userId]`, `auth/[...nextauth]`
-- [x] Invite flow: `/auth/invite/[token]` (validate token → set name/username
-      → server action creates the user, marks the invitation used, mints the
-      session cookie directly)
-- [x] Tailwind styling, colors and fonts (Poppins/Raleway) carried over 1:1
-      from the previous Astro site's `global.css` — see `DESIGN.md`
-- [x] `npx tsc --noEmit` passing
-- [x] `npm run lint` passing (no errors or warnings)
-- [x] `npm run build` passing
-- [x] `vercel-build` script: the production deploy (`VERCEL_ENV=production`)
-      runs `prisma migrate deploy` then `next build`; previews only build,
-      so an unmerged PR never migrates a database. Migrations run against
-      `DIRECT_URL` (`schema.prisma` now has a `directUrl`, separate from the
-      pooled `DATABASE_URL` the app uses at runtime)
-- [x] Shared git flow of the eight Lúmina W repos: CI `Lint & build` on every
-      PR, commitlint on commits and PR titles, `dev -> stg -> main` base check,
-      auto-merge into `dev` once required checks pass, daily `dev -> stg`
-      promotion and merged-branch cleanup (see `CLAUDE.md` § Git)
-- [x] README's "Última revisión" line now notes the shared agents workflows
-      version (`agents v4.3.0`) alongside the date, so future version bumps
-      of the shared workflows have a place to be reflected
-- [x] Vitest unit tests for utilities and comment moderation
-- [x] Persistent Prisma rate limiting for write endpoints
-- [x] Automatic comment moderation with an admin review queue
-- [x] Admin invitation generation UI and API
-- [x] Sanitized Markdown/GFM rendering for posts
-- [x] RSS feed, sitemap, search, category filters, reading progress and Vercel Analytics
-- [x] Brevo newsletter subscription endpoint and footer form
+- [x] Next.js 15 scaffold (App Router, TypeScript), Prisma + Supabase, Brevo
+- [x] New UI from the Claude Design handoff (`blog/index.html`): nav, footer,
+      home (hero, featured, filter, feed, archive), article (TOC, progress,
+      likes, save, share, threaded comments), category, author profile,
+      search overlay (⌘K) and `/search`, newsletter band, 404, RSS
+- [x] Accounts: email + password (bcrypt, lockout, Brevo verification and
+      password reset), Google, GitHub, LinkedIn (OIDC), invitations that only
+      preload the email
+- [x] Publishing: anyone writes in Markdown (`/write`), admin approves or
+      returns from `/admin`, in-blog notifications both ways, edits to a
+      published post go back to review
+- [x] Likes and saves (`Favorite`) gated behind login; follow; comments with
+      light Markdown; delete own comment (admin can delete any)
+- [x] `/me`: my posts with status, saved posts, profile, password
+- [x] Admin panel: pending queue, featured post, invitations (link shown once,
+      only the hash is stored)
+- [x] Posts of the old Astro site (`welcome`, `terracore`,
+      `forgotten-portal-pentesting-dockerlabs`) in `prisma/seed/posts`, loaded
+      by `prisma/seed.mjs` (runs in the production deploy, only on an empty
+      `Post` table); old URLs redirect to `/posts/<slug>`
+- [x] Migration `20260929120000_accounts_likes_review` (password, headline,
+      `Like`, review fields, tags, notification message/link, category remap,
+      invitation tokens hashed)
+- [x] Replaces the parallel Codex integration merged into `dev` on 2026-09-27
+      (#28 and the historical-posts seed): its code is removed; its migration
+      `20260927180000_platform_readiness` stays as history because it already
+      reached `main`, and the new migration undoes it (drops comment
+      moderation columns and `RateLimit`, deletes the comments that moderation
+      had hidden, clears the banner covers its seed set, maps the
+      `bienvenida`/`saas` categories to `producto`). Verified on a copy of the
+      `main` migration state with that seed's data and on a fresh database
+- [x] Docs: README, CLAUDE.md, DESIGN.md, ROADMAP.md, `.env.local.example`,
+      LinkedIn setup steps in the README
+
+## Verification
+
+- ✅ `npm run lint`, `npx tsc --noEmit`, `npm run build` (without any DB env)
+- ✅ Migrations applied to a real local Postgres; `prisma migrate diff` shows
+      the schema in sync; seed run twice (second run is a no-op)
+- ✅ Local end-to-end run with Playwright against that Postgres: register,
+      unverified login blocked, verify, login, like, save, comment, reply,
+      write, submit for review, anonymous cannot see the pending post, admin
+      reset password, admin notification, approve, author notification, edit
+      of a published post returns to review, invitation link and sign-up,
+      lockout after failed logins, ⌘K search, RSS, Astro redirects
+- ⏳ Not exercised against real services: Brevo delivery, Google/GitHub/
+      LinkedIn OAuth round trips, Fontshare fonts (blocked in the sandbox),
+      Supabase, Vercel
+- ⏳ No automated test suite (unit or e2e) is committed
 
 ## What's Pending ⏳
 
 ### Blocking for production (`blog.luminaw.co` on `main`) — Valentina's checklist
-- [ ] In Vercel project settings, add `DATABASE_URL` (pooled, port 6543) and
-      `DIRECT_URL` (direct, port 5432) with those **exact names**. If you
-      connected Supabase via Vercel's native marketplace integration, it
-      creates its own variables (`POSTGRES_URL`, `POSTGRES_PRISMA_URL`,
-      etc.) — copy those same connection strings into `DATABASE_URL` /
-      `DIRECT_URL`, Prisma doesn't read the other names.
-- [ ] Add the rest of the env vars from `.env.local.example`: `NEXTAUTH_SECRET`
-      (`openssl rand -base64 32`), `NEXTAUTH_URL` (`https://blog.luminaw.co`
-      in production), `GITHUB_ID`/`GITHUB_SECRET`, `GOOGLE_CLIENT_ID`/
-      `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAIL`, `SUPABASE_URL`/
-      `SUPABASE_ANON_KEY`/`SUPABASE_STORAGE_BUCKET`, `BREVO_API_KEY`
-- [ ] Register the OAuth apps (GitHub, Google) with the production callback
-      URLs (`{NEXTAUTH_URL}/api/auth/callback/github` and `/google`)
-- [ ] Verify a sender domain in Brevo so the notification emails actually
-      send
-- [ ] Redeploy once the env vars are set — `vercel-build` takes care of the
-      migrations on the production deploy, nothing to run by hand. Until then
-      the production deploy fails at `prisma migrate deploy` (no `DIRECT_URL`).
-      Previews no longer need these vars to build
-- [ ] Insert a real `Invitation` row from `/admin/invitations` and walk the
-      invite-accept flow once in a browser
-- [ ] Re-enter the 3 posts that existed as Markdown on the Astro site
-      (`welcome`, `terracore`, `forgotten-portal-pentesting-dockerlabs`) via
-      `/admin/compose`
+- [ ] Vercel env vars, exact names: `DATABASE_URL` (pooled, 6543),
+      `DIRECT_URL` (direct, 5432), `NEXTAUTH_SECRET`, `NEXTAUTH_URL`
+      (`https://blog.luminaw.co`), `ADMIN_EMAIL`
+- [ ] Register the OAuth apps with the callback
+      `https://blog.luminaw.co/api/auth/callback/{google,github,linkedin}`;
+      LinkedIn steps are in the README. A provider without its two variables
+      just doesn't show up
+- [ ] Brevo: `BREVO_API_KEY`, verified sender domain (`BREVO_SENDER_EMAIL`,
+      `BREVO_SENDER_NAME`) and, for the newsletter, a contact list
+      (`BREVO_NEWSLETTER_LIST_ID`). Without the API key, sign-up with password
+      fails in production on purpose
+- [ ] If the previous seed (`prisma/seed.ts`, removed here) already ran in
+      production, the posts exist and the new seed skips them; the author
+      account may be named "Lúmina W" / `luminaw`: edit it in `/me`
+- [ ] Get into the admin account: the production seed creates it (no
+      password, verified) for `ADMIN_EMAIL`, so log in with Google/GitHub/
+      LinkedIn using that email or use "Olvidé mi contraseña". Signing up with
+      that address will not send anything, because the account already exists
+- [ ] Redeploy: `vercel-build` runs the migration and the seed on the
+      production deploy
+- [ ] Walk the flows once in the real site: sign-up + verification email,
+      Google/GitHub/LinkedIn login, write → approve → publish
 
 ### Known limitations
-- No password reset (MVP: invite-only + OAuth, no password exists at all)
-- No email verification step beyond the invite token itself
-- Comment moderation: none (auto-publish)
-- Post body now renders sanitized Markdown/GFM; raw HTML is not trusted
-- The invite-acceptance form (`InviteForm` → server action) was verified by
-  type-check and by seeding data directly in Postgres, but not through an
-  actual browser submission — no Playwright in this project yet
-
-## Testing Status
-
-- ✅ Build: passing
-- ✅ Type check (`tsc --noEmit`): passing
-- ✅ Lint: passing
-- ✅ Local DB migrations: passing, applied against a real Postgres instance
-- ✅ Manual smoke test against seeded data: home, `/profile/[username]`,
-     `/auth/invite/[token]` (valid, expired, nonexistent)
-- ⏳ No automated test suite (unit or e2e) exists yet — not part of this MVP
-
-## Next Steps
-
-`main` is already deployed on Vercel (`blog-w-olive.vercel.app` /
-`blog.luminaw.co`), but it 500s on every page that touches the database —
-see "Blocking for production" above for the exact checklist to fix that.
-Once those env vars are in and the deploy is green, redo the manual smoke
-test (home, a post, a profile, the invite flow) against the real site.
+- No rate limiting on sign-up, password reset, comments or the newsletter
+  (the Codex `RateLimit` table was removed with the rest of that integration)
+- Covers and avatars are URLs; there is no upload yet (Supabase Storage ready
+  in `src/lib/supabase.ts`, unused)
+- Comment moderation is only "delete" (author or admin)
+- The migrated posts have no cover image (geometric art is used)
+- Fonts come from the Fontshare CDN (no self-hosting)
+- `package.json#prisma.seed` is deprecated in Prisma 7 (moves to
+  `prisma.config.ts` on upgrade)
 
 ## Deployment Readiness
 
 - [x] All env vars documented (`.env.local.example`)
-- [x] Migrations apply automatically on the production deploy (`vercel-build`)
+- [x] Migrations and seed apply automatically on the production deploy
 - [ ] Database backup procedure defined (depends on the Supabase plan chosen)
 - [ ] Error monitoring (optional for MVP)
 - [ ] Performance baseline (Vercel Analytics)
