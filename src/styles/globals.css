@@ -785,6 +785,21 @@ body { background: var(--bg-page); }
   margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border-base);
 }
 .article__actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.article__share { position: relative; }
+.article__share-menu {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 70;
+  min-width: 180px; padding: 6px; background: var(--bg-card);
+  border: 1px solid var(--border-base); border-radius: var(--radius-md);
+  box-shadow: 0 12px 30px rgba(15, 15, 18, 0.12);
+}
+.article__share-menu a,
+.article__share-menu button {
+  display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 10px;
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-primary);
+  font: 500 13px var(--font-body); text-align: left; text-decoration: none; cursor: pointer;
+}
+.article__share-menu a:hover,
+.article__share-menu button:hover { background: var(--bg-soft); color: var(--brand-blue); }
 .icon-btn {
   background: transparent; border: 1px solid var(--border-base);
   color: var(--text-primary); cursor: pointer;
