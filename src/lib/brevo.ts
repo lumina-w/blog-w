@@ -1,8 +1,10 @@
 import { BrevoClient } from '@getbrevo/brevo';
 
+import { SITE_URL } from '@/lib/site';
+
 const apiKey = process.env.BREVO_API_KEY ?? '';
 const brevo = new BrevoClient({ apiKey });
-const SITE_URL = process.env.NEXTAUTH_URL ?? 'https://blog.luminaw.co';
+
 const SENDER = {
   name: process.env.BREVO_SENDER_NAME ?? 'Blog W · Lúmina W',
   email: process.env.BREVO_SENDER_EMAIL ?? 'no-reply@luminaw.co',
@@ -32,21 +34,55 @@ function layout(title: string, body: string, cta?: { href: string; label: string
 
 async function send(to: string, subject: string, htmlContent: string) {
   if (!apiKey) {
+    // Sin API key (desarrollo local) no se envía nada: el link queda en la
+    // consola del server para poder probar los flujos.
     if (process.env.NODE_ENV !== 'production') {
-      console.info(`[brevo:dev] Para ${to} · ${subject}`);
+      console.info(`[brevo:dev] Para ${to} · ${subject}\n${htmlContent.match(/href="([^"]+)"/)?.[1] ?? ''}`);
       return;
     }
     throw new Error('BREVO_API_KEY no está configurada');
   }
-  await brevo.transactionalEmails.sendTransacEmail({ sender: SENDER, to: [{ email: to }], subject, htmlContent });
+  await brevo.transactionalEmails.sendTransacEmail({
+    sender: SENDER,
+    to: [{ email: to }],
+    subject,
+    htmlContent,
+  });
 }
 
+/** Notificaciones secundarias: un fallo de Brevo no debe tumbar la acción del usuario. */
 async function sendQuietly(to: string, subject: string, htmlContent: string) {
   try {
     await send(to, subject, htmlContent);
   } catch (error) {
     console.error('[brevo] envío fallido', error);
   }
+}
+
+export async function sendVerificationEmail(to: string, token: string) {
+  const href = `${SITE_URL}/auth/verify?token=${encodeURIComponent(token)}`;
+  await send(
+    to,
+    'Verifica tu correo · Blog W',
+    layout(
+      'Confirma tu correo',
+      '<p>Gracias por crear tu cuenta en el blog de Lúmina W. Confirma que este correo es tuyo para poder iniciar sesión. El link vence en 24 horas.</p>',
+      { href, label: 'Verificar correo' },
+    ),
+  );
+}
+
+export async function sendPasswordResetEmail(to: string, token: string) {
+  const href = `${SITE_URL}/auth/reset?token=${encodeURIComponent(token)}`;
+  await send(
+    to,
+    'Restablece tu contraseña · Blog W',
+    layout(
+      'Restablece tu contraseña',
+      '<p>Alguien pidió restablecer la contraseña de tu cuenta. Si fuiste tú, usa el botón. El link vence en 1 hora. Si no fuiste tú, ignora este correo: tu contraseña no cambia.</p>',
+      { href, label: 'Elegir nueva contraseña' },
+    ),
+  );
 }
 
 export async function sendReplyNotification(params: {
@@ -58,46 +94,49 @@ export async function sendReplyNotification(params: {
   const { to, replierName, postSlug, postTitle } = params;
   await sendQuietly(
     to,
-    `${replierName} respondió tu comentario`,
+    `${replierName} respondió en el blog`,
     layout(
-      'Alguien respondió tu comentario',
-      `<p><strong>${escapeHtml(replierName)}</strong> respondió tu comentario en <strong>${escapeHtml(postTitle)}</strong>.</p>`,
-      { href: `${SITE_URL}/posts/${encodeURIComponent(postSlug)}`, label: 'Ver publicación' },
+      'Tienes una respuesta nueva',
+      `<p><strong>${escapeHtml(replierName)}</strong> comentó en “${escapeHtml(postTitle)}”.</p>`,
+      { href: `${SITE_URL}/posts/${postSlug}#comentarios`, label: 'Ver comentario' },
     ),
   );
 }
 
-export async function sendFollowNotification(params: {
-  to: string;
-  followerName: string;
-  followerUsername: string;
-}) {
+export async function sendFollowNotification(params: { to: string; followerName: string; followerUsername: string }) {
   const { to, followerName, followerUsername } = params;
   await sendQuietly(
     to,
     `${followerName} empezó a seguirte`,
-    layout(
-      'Tienes un nuevo seguidor',
-      `<p><strong>${escapeHtml(followerName)}</strong> empezó a seguirte en el blog.</p>`,
-      { href: `${SITE_URL}/profile/${encodeURIComponent(followerUsername)}`, label: 'Ver perfil' },
-    ),
+    layout('Tienes un seguidor nuevo', `<p><strong>${escapeHtml(followerName)}</strong> empezó a seguirte en el blog.</p>`, {
+      href: `${SITE_URL}/profile/${followerUsername}`,
+      label: 'Ver perfil',
+    }),
   );
 }
 
-export async function sendFavoriteNotification(params: {
-  to: string;
-  fanName: string;
-  postSlug: string;
-  postTitle: string;
-}) {
+export async function sendFavoriteNotification(params: { to: string; fanName: string; postSlug: string; postTitle: string }) {
   const { to, fanName, postSlug, postTitle } = params;
   await sendQuietly(
     to,
-    `A ${fanName} le gustó tu post`,
-    layout(
-      'A alguien le gustó tu publicación',
-      `<p><strong>${escapeHtml(fanName)}</strong> marcó como favorita tu publicación <strong>${escapeHtml(postTitle)}</strong>.</p>`,
-      { href: `${SITE_URL}/posts/${encodeURIComponent(postSlug)}`, label: 'Ver publicación' },
-    ),
+    `${fanName} guardó tu post`,
+    layout('Guardaron tu post', `<p><strong>${escapeHtml(fanName)}</strong> guardó “${escapeHtml(postTitle)}”.</p>`, {
+      href: `${SITE_URL}/posts/${postSlug}`,
+      label: 'Ver post',
+    }),
   );
+}
+
+export type NewsletterResult = 'ok' | 'not_configured' | 'error';
+
+export async function subscribeToNewsletter(email: string): Promise<NewsletterResult> {
+  const listId = Number(process.env.BREVO_NEWSLETTER_LIST_ID);
+  if (!apiKey || !Number.isInteger(listId) || listId <= 0) return 'not_configured';
+  try {
+    await brevo.contacts.createContact({ email, listIds: [listId], updateEnabled: true });
+    return 'ok';
+  } catch (error) {
+    console.error('[brevo] suscripción fallida', error);
+    return 'error';
+  }
 }

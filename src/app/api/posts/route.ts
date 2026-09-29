@@ -1,52 +1,28 @@
-import { getServerSession } from 'next-auth';
 import { NextRequest, NextResponse } from 'next/server';
 
-import { authOptions } from '@/lib/auth';
-import { db, publicAuthorSelect } from '@/lib/db';
-import { slugify } from '@/lib/utils';
-import { consumeRateLimit } from '@/lib/rate-limit';
+import { apiUser, jsonError, readJson } from '@/lib/api';
+import { getPublishedPosts } from '@/lib/posts';
+import { createPost, parseAction, parsePostInput } from '@/lib/post-write';
 
 const PAGE_SIZE = 12;
 
 export async function GET(request: NextRequest) {
-  const page = Number(request.nextUrl.searchParams.get('page') ?? '1');
-
-  const posts = await db.post.findMany({
-    where: { status: 'published' },
-    orderBy: { publishedAt: 'desc' },
-    include: { author: { select: publicAuthorSelect } },
-    skip: (page - 1) * PAGE_SIZE,
-    take: PAGE_SIZE,
-  });
-
-  return NextResponse.json(posts);
+  const page = Math.max(1, Number(request.nextUrl.searchParams.get('page')) || 1);
+  const posts = await getPublishedPosts();
+  return NextResponse.json(posts.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE));
 }
 
+/** Crea un post. Cualquier cuenta puede; solo admin publica sin revisión. */
 export async function POST(request: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-  if (!(await consumeRateLimit(`post:user:${session.user.id}`, 20, 60 * 60 * 1000)).allowed) {
-    return NextResponse.json({ error: 'demasiadas solicitudes' }, { status: 429 });
-  }
+  const user = await apiUser();
+  if (user instanceof NextResponse) return user;
 
-  const { title, description, body, cover, category, status } = await request.json();
-  if (!title || !description || !body || !category) {
-    return NextResponse.json({ error: 'missing fields' }, { status: 400 });
-  }
+  const raw = await readJson<Record<string, unknown>>(request);
+  const action = parseAction(raw.action, user);
+  if (!action) return jsonError('Acción no válida.', 400);
+  const { data, error } = parsePostInput(raw);
+  if (!data) return jsonError(error ?? 'Datos no válidos.', 400);
 
-  const post = await db.post.create({
-    data: {
-      title,
-      description,
-      body,
-      cover: cover ?? '',
-      category,
-      status: status === 'published' ? 'published' : 'draft',
-      slug: slugify(title),
-      authorId: session.user.id,
-      publishedAt: status === 'published' ? new Date() : null,
-    },
-  });
-
-  return NextResponse.json(post, { status: 201 });
+  const post = await createPost(user, data, action);
+  return NextResponse.json({ id: post.id, slug: post.slug, status: post.status }, { status: 201 });
 }

@@ -1,0 +1,174 @@
+'use server';
+
+import { sendPasswordResetEmail, sendVerificationEmail } from '@/lib/brevo';
+import { db } from '@/lib/db';
+import { hashPassword, passwordError, verifyPassword } from '@/lib/password';
+import { consumeToken, hashToken, issueToken, peekToken } from '@/lib/tokens';
+import { isValidEmail, isValidUsername, normalizeEmail, normalizeUsername } from '@/lib/utils';
+
+export type FormState = {
+  ok?: boolean;
+  error?: string;
+  message?: string;
+  /** Correo con el que el cliente debe iniciar sesión tras el éxito. */
+  email?: string;
+};
+
+const GENERIC_SENT =
+  'Si el correo es válido, te llegará un mensaje en unos minutos. Revisa también la carpeta de spam.';
+
+function field(formData: FormData, name: string): string {
+  return String(formData.get(name) ?? '').trim();
+}
+
+async function findValidInvitation(token: string) {
+  if (!token) return null;
+  const invitation = await db.invitation.findUnique({ where: { token: hashToken(token) } });
+  if (!invitation || invitation.used || invitation.expiresAt < new Date()) return null;
+  return invitation;
+}
+
+/**
+ * Registro con email y contraseña. Sin invitación, la cuenta queda sin
+ * verificar hasta que la persona abre el link del correo y confirma su
+ * contraseña. Con invitación, el correo ya está probado (el link llegó ahí) y
+ * la cuenta nace verificada.
+ */
+export async function registerAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const name = field(formData, 'name').slice(0, 80);
+  const username = normalizeUsername(field(formData, 'username'));
+  const password = String(formData.get('password') ?? '');
+  const inviteToken = field(formData, 'invite');
+
+  const invitation = inviteToken ? await findValidInvitation(inviteToken) : null;
+  if (inviteToken && !invitation) return { error: 'Esta invitación no es válida o ya expiró.' };
+
+  const email = invitation ? invitation.email : normalizeEmail(field(formData, 'email'));
+
+  if (!name) return { error: 'Escribe tu nombre.' };
+  if (!isValidUsername(username)) {
+    return { error: 'El usuario debe tener entre 3 y 20 caracteres: minúsculas, números y guiones.' };
+  }
+  if (!isValidEmail(email)) return { error: 'Escribe un correo válido.' };
+  const pwError = passwordError(password);
+  if (pwError) return { error: pwError };
+
+  const existing = await db.user.findUnique({ where: { email } });
+  const usernameOwner = await db.user.findUnique({ where: { username }, select: { id: true } });
+  if (usernameOwner && usernameOwner.id !== existing?.id) return { error: 'Ese usuario ya está en uso.' };
+
+  const passwordHash = await hashPassword(password);
+
+  if (invitation) {
+    if (existing?.emailVerified) {
+      return { error: 'Ya existe una cuenta con este correo. Inicia sesión.' };
+    }
+    const user = existing
+      ? await db.user.update({
+          where: { id: existing.id },
+          data: { name, username, passwordHash, emailVerified: new Date(), failedLoginCount: 0, lockedUntil: null },
+        })
+      : await db.user.create({ data: { name, username, email, passwordHash, emailVerified: new Date() } });
+    await db.invitation.update({ where: { id: invitation.id }, data: { used: true, userId: user.id } });
+    return { ok: true, email };
+  }
+
+  if (existing?.emailVerified) {
+    // No se revela en pantalla que el correo ya tiene cuenta.
+    return { ok: true, message: GENERIC_SENT };
+  }
+
+  // Un registro anterior sin verificar se reemplaza: gana el último, y la
+  // verificación exige la contraseña, así que quien no la conozca no puede
+  // activar la cuenta de otra persona.
+  if (existing) {
+    await db.user.update({ where: { id: existing.id }, data: { name, username, passwordHash } });
+  } else {
+    await db.user.create({ data: { name, username, email, passwordHash } });
+  }
+
+  try {
+    await sendVerificationEmail(email, await issueToken('verify', email));
+  } catch (error) {
+    console.error('[auth] no se pudo enviar la verificación', error);
+    return { error: 'No pudimos enviar el correo de verificación. Intenta de nuevo en unos minutos.' };
+  }
+  return { ok: true, message: `Te enviamos un correo a ${email} para verificar tu cuenta.` };
+}
+
+/** Activa la cuenta: token del correo + contraseña de la cuenta. */
+export async function verifyEmailAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const token = field(formData, 'token');
+  const password = String(formData.get('password') ?? '');
+
+  const email = await peekToken('verify', token);
+  if (!email) return { error: 'El link de verificación no es válido o ya venció.' };
+
+  const user = await db.user.findUnique({ where: { email } });
+  if (!user || !(await verifyPassword(password, user.passwordHash))) {
+    return { error: 'La contraseña no coincide con la de esta cuenta.' };
+  }
+
+  await consumeToken('verify', token);
+  await db.user.update({ where: { id: user.id }, data: { emailVerified: user.emailVerified ?? new Date() } });
+  return { ok: true, email };
+}
+
+export async function resendVerificationAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const email = normalizeEmail(field(formData, 'email'));
+  if (isValidEmail(email)) {
+    const user = await db.user.findUnique({ where: { email } });
+    if (user && !user.emailVerified && user.passwordHash) {
+      try {
+        await sendVerificationEmail(email, await issueToken('verify', email));
+      } catch (error) {
+        console.error('[auth] no se pudo reenviar la verificación', error);
+      }
+    }
+  }
+  return { ok: true, message: GENERIC_SENT };
+}
+
+export async function forgotPasswordAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const email = normalizeEmail(field(formData, 'email'));
+  if (!isValidEmail(email)) return { error: 'Escribe un correo válido.' };
+
+  const user = await db.user.findUnique({ where: { email }, select: { id: true } });
+  if (user) {
+    try {
+      await sendPasswordResetEmail(email, await issueToken('reset', email));
+    } catch (error) {
+      console.error('[auth] no se pudo enviar el restablecimiento', error);
+    }
+  }
+  return { ok: true, message: GENERIC_SENT };
+}
+
+export async function resetPasswordAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const token = field(formData, 'token');
+  const password = String(formData.get('password') ?? '');
+  const confirm = String(formData.get('confirm') ?? '');
+
+  const pwError = passwordError(password);
+  if (pwError) return { error: pwError };
+  if (password !== confirm) return { error: 'Las contraseñas no coinciden.' };
+
+  const email = await consumeToken('reset', token);
+  if (!email) return { error: 'El link para restablecer no es válido o ya venció. Pide uno nuevo.' };
+
+  const user = await db.user.findUnique({ where: { email } });
+  if (!user) return { error: 'El link para restablecer no es válido o ya venció. Pide uno nuevo.' };
+
+  // Quien controla el correo controla la cuenta: el reset también la
+  // verifica y levanta cualquier bloqueo por intentos fallidos.
+  await db.user.update({
+    where: { id: user.id },
+    data: {
+      passwordHash: await hashPassword(password),
+      emailVerified: user.emailVerified ?? new Date(),
+      failedLoginCount: 0,
+      lockedUntil: null,
+    },
+  });
+  return { ok: true, email };
+}
