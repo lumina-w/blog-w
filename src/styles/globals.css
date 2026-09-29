@@ -812,7 +812,7 @@ body { background: var(--bg-page); }
   padding-block: 56px;
 }
 @media (min-width: 980px) {
-  .article__layout { grid-template-columns: 240px 1fr 1fr; gap: 64px; }
+  .article__layout { grid-template-columns: 240px minmax(0, 1fr) 300px; gap: 64px; }
 }
 .article__toc-col { display: none; }
 @media (min-width: 980px) { .article__toc-col { display: block; } }
