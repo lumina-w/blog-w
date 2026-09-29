@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { signIn } from 'next-auth/react';
 import { useEffect, useState } from 'react';
 
@@ -102,6 +103,10 @@ export function RegisterForm({ callbackUrl, invite }: Props) {
       <button type="submit" className="btn-primary btn-block" disabled={pending || signingIn}>
         {signingIn ? 'Entrando…' : pending ? 'Creando cuenta…' : 'Crear cuenta'}
       </button>
+      <span className="field__hint">
+        Al crear tu cuenta aceptas los <Link href="/terminos">Términos</Link> y la{' '}
+        <Link href="/privacidad">Política de privacidad</Link>.
+      </span>
     </form>
   );
 }

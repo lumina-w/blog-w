@@ -1,6 +1,7 @@
 import { BrevoClient } from '@getbrevo/brevo';
 
 import { SITE_URL } from '@/lib/site';
+import { escapeHtml } from '@/lib/utils';
 
 const apiKey = process.env.BREVO_API_KEY ?? '';
 const brevo = new BrevoClient({ apiKey });
@@ -9,15 +10,6 @@ const SENDER = {
   name: process.env.BREVO_SENDER_NAME ?? 'Blog W · Lúmina W',
   email: process.env.BREVO_SENDER_EMAIL ?? 'no-reply@luminaw.co',
 };
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 function layout(title: string, body: string, cta?: { href: string; label: string }) {
   const button = cta
@@ -108,14 +100,23 @@ export async function sendFollowNotification(params: { to: string; followerName:
   await sendQuietly(
     to,
     `${followerName} empezó a seguirte`,
-    layout('Tienes un seguidor nuevo', `<p><strong>${escapeHtml(followerName)}</strong> empezó a seguirte en el blog.</p>`, {
-      href: `${SITE_URL}/profile/${followerUsername}`,
-      label: 'Ver perfil',
-    }),
+    layout(
+      'Tienes un seguidor nuevo',
+      `<p><strong>${escapeHtml(followerName)}</strong> empezó a seguirte en el blog.</p>`,
+      {
+        href: `${SITE_URL}/profile/${followerUsername}`,
+        label: 'Ver perfil',
+      },
+    ),
   );
 }
 
-export async function sendFavoriteNotification(params: { to: string; fanName: string; postSlug: string; postTitle: string }) {
+export async function sendFavoriteNotification(params: {
+  to: string;
+  fanName: string;
+  postSlug: string;
+  postTitle: string;
+}) {
   const { to, fanName, postSlug, postTitle } = params;
   await sendQuietly(
     to,
@@ -127,11 +128,51 @@ export async function sendFavoriteNotification(params: { to: string; fanName: st
   );
 }
 
+function newsletterListId(): number | null {
+  const listId = Number(process.env.BREVO_NEWSLETTER_LIST_ID);
+  return Number.isInteger(listId) && listId > 0 ? listId : null;
+}
+
+/** ¿Hay API key y lista para suscribir y enviar la newsletter? */
+export function newsletterConfigured(): boolean {
+  return Boolean(apiKey) && newsletterListId() !== null;
+}
+
+/** Correo de prueba de un post, solo a la persona que lo pide (no crea campaña en Brevo). */
+export async function sendNewsletterTest(to: string, subject: string, html: string) {
+  await send(to, `[Prueba] ${subject}`, html);
+}
+
+/**
+ * Crea la campaña en Brevo para toda la lista y la envía ahora. Devuelve el
+ * id de la campaña. Es irreversible: una vez enviada no se puede recuperar.
+ */
+export async function sendNewsletterCampaign(params: {
+  name: string;
+  subject: string;
+  previewText: string;
+  html: string;
+}): Promise<number> {
+  const listId = newsletterListId();
+  if (!apiKey || listId === null) throw new Error('La newsletter no está configurada');
+  const { id } = await brevo.emailCampaigns.createEmailCampaign({
+    name: params.name,
+    subject: params.subject,
+    previewText: params.previewText.slice(0, 200),
+    sender: SENDER,
+    htmlContent: params.html,
+    recipients: { listIds: [listId] },
+    tag: 'blog-w',
+  });
+  await brevo.emailCampaigns.sendEmailCampaignNow({ campaignId: id });
+  return id;
+}
+
 export type NewsletterResult = 'ok' | 'not_configured' | 'error';
 
 export async function subscribeToNewsletter(email: string): Promise<NewsletterResult> {
-  const listId = Number(process.env.BREVO_NEWSLETTER_LIST_ID);
-  if (!apiKey || !Number.isInteger(listId) || listId <= 0) return 'not_configured';
+  const listId = newsletterListId();
+  if (!apiKey || listId === null) return 'not_configured';
   try {
     await brevo.contacts.createContact({ email, listIds: [listId], updateEnabled: true });
     return 'ok';

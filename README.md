@@ -1,6 +1,6 @@
 # Blog W
 
-Blog oficial de [Lúmina W](https://luminaw.co), studio de software en Medellín, Colombia. IA, diseño y desarrollo de producto: lo que construimos, lo que rompemos y lo que descubrimos. Con comunidad: cuentas, likes, guardados, comentarios threaded, perfiles y follow. Cualquier cuenta puede escribir posts, que se publican solo cuando la admin los aprueba.
+Blog oficial de [Lúmina W](https://luminaw.co), studio de software en Medellín, Colombia. IA, diseño y desarrollo de producto: lo que construimos, lo que rompemos y lo que descubrimos. Con comunidad: cuentas, likes, guardados, comentarios threaded, perfiles y follow. Cualquier cuenta puede escribir posts, que se publican solo cuando la admin los aprueba. La admin también gestiona usuarios y envía los posts por newsletter.
 
 **URL:** [blog.luminaw.co](https://blog.luminaw.co)
 
@@ -14,6 +14,7 @@ Blog oficial de [Lúmina W](https://luminaw.co), studio de software en Medellín
 | Base de datos | [Prisma](https://www.prisma.io) + PostgreSQL ([Supabase](https://supabase.com)) | 6.x |
 | Auth | [NextAuth.js](https://next-auth.js.org): email y contraseña, Google, GitHub, LinkedIn | 4.x |
 | Contenido | Markdown (GFM) en la base, renderizado con `react-markdown` y sanitizado | — |
+| Imágenes | [Supabase Storage](https://supabase.com/storage): portadas, fotos de perfil e imágenes de los posts | — |
 | Email | [Brevo](https://www.brevo.com): verificación, restablecer contraseña, notificaciones, newsletter | — |
 | Deploy | [Vercel](https://vercel.com) | — |
 
@@ -57,14 +58,14 @@ sacar cada valor. Resumen:
 | `ADMIN_EMAIL` | La cuenta admin: aprueba posts y comentarios, genera invitaciones, autora de los posts migrados |
 | `BREVO_API_KEY` | Correos transaccionales y newsletter |
 | `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Remitente de los correos (dominio verificado en Brevo) |
-| `BREVO_NEWSLETTER_LIST_ID` | Lista de Brevo donde caen las suscripciones a la newsletter |
+| `BREVO_NEWSLETTER_LIST_ID` | Lista de Brevo donde caen las suscripciones y a la que se envía la newsletter |
 | `MODERATION_BLOCKED_TERMS`, `MODERATION_MAX_LINKS` | Reglas de la moderación automática de comentarios (por defecto `spam,scam` y 2 enlaces) |
 | `NEXT_PUBLIC_VERCEL_ANALYTICS` | `true` carga Vercel Web Analytics |
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_STORAGE_BUCKET` | Storage de imágenes (sin uso en la UI todavía) |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` | Storage de imágenes (ver [Imágenes](#imágenes)). Sin ellas la subida responde "no disponible" y el editor sigue aceptando URLs |
 
 Un proveedor OAuth sin sus dos variables simplemente no aparece en el login.
 La newsletter sin `BREVO_NEWSLETTER_LIST_ID` responde "todavía no está
-disponible".
+disponible", y en `/admin` el panel de envío avisa que falta configurarla.
 
 **Si conectás Supabase vía el marketplace nativo de Vercel**, esa integración
 arma sus propias variables (`POSTGRES_URL`, `POSTGRES_PRISMA_URL`, etc.), no
@@ -94,6 +95,17 @@ Cuatro formas de entrar, todas sobre la misma cuenta si el correo coincide:
   correo en el registro y lo da por verificado; los posts de una cuenta
   invitada pasan por aprobación como cualquier otra.
 
+**Sesiones.** Son JWT, pero cada token guarda la versión de sesión de la cuenta
+(`User.sessionVersion`, claim `sv`). Cambiar la contraseña desde `/me` o
+restablecerla con el link del correo sube esa versión: todas las sesiones
+abiertas dejan de valer y la persona vuelve a iniciar sesión. Crear una
+contraseña por primera vez (cuentas que entran por OAuth) no cierra sesiones.
+
+**Cuentas suspendidas.** La admin las suspende desde `/admin/users`. Una cuenta
+suspendida no puede iniciar sesión (con contraseña ni con OAuth), sus sesiones
+abiertas dejan de valer y la API la trata como sin sesión. Su contenido se
+queda publicado.
+
 Callbacks OAuth: `{NEXTAUTH_URL}/api/auth/callback/google`, `/github` y
 `/linkedin`.
 
@@ -121,7 +133,8 @@ nuevas.
 ## Publicación y aprobación
 
 - Cualquier cuenta escribe en `/write` (Markdown con tablas, código, imágenes y
-  video embebido; los encabezados `##`/`###` arman la tabla de contenidos).
+  video embebido; los encabezados `##`/`###` arman la tabla de contenidos). El
+  editor sube la portada y las imágenes del cuerpo directo a Storage.
 - "Enviar a revisión" deja el post en `pending` y notifica a la admin dentro del
   blog (campana del nav). La admin aprueba o devuelve con una nota desde
   `/admin`, y el autor recibe la notificación. No hay correos en este flujo.
@@ -129,6 +142,65 @@ nuevas.
 - La admin publica sus propios posts directo y elige el post destacado del
   home.
 - Estados: `draft`, `pending`, `published`, `rejected`.
+
+### Imágenes
+
+Portadas, fotos de perfil e imágenes dentro de los posts se suben a **Supabase
+Storage** desde el editor (`/write`) y desde `/me`, a través de `POST
+/api/upload` (`src/app/api/upload/route.ts`). La subida se hace desde el server
+con la **service role key**, que nunca llega al navegador.
+
+Configuración, una vez:
+
+1. En Supabase: **Storage > New bucket**, nombre `blog-lumina` (o el de
+   `SUPABASE_STORAGE_BUCKET`), marcado como **Public bucket** (las URLs se
+   sirven sin firma).
+2. En Vercel: `SUPABASE_URL` (la Project URL) y `SUPABASE_SERVICE_ROLE_KEY`.
+   Ambas salen de Supabase > Project Settings > API / API Keys: la key es la
+   `service_role` (pestaña *Legacy API keys*) o una *secret key* (`sb_secret_…`).
+   Es un secreto de server: no la pongas en una variable `NEXT_PUBLIC_*`.
+
+Reglas de la subida:
+
+- Solo JPG, PNG, WebP y GIF. El tipo se verifica por los primeros bytes del
+  archivo (`src/lib/image-type.ts`), no por la extensión ni el `Content-Type`:
+  un SVG o un HTML con extensión de imagen se rechaza (415).
+- Máximo 4 MB para portadas e imágenes del cuerpo y 2 MB para fotos de perfil.
+  Vercel corta las requests de más de 4,5 MB, por eso el tope.
+- 30 subidas por hora por cuenta. Los archivos quedan en
+  `<idDelUsuario>/<cover|avatar|inline>/<uuid>.<ext>`; al eliminar una cuenta se
+  borran todos.
+- Se recomienda que la portada pese menos de 300 KB: también es la imagen de
+  vista previa al compartir (WhatsApp descarta las pesadas). No se comprime nada
+  en el server.
+
+### Usuarios
+
+`/admin/users` (solo la admin): lista de cuentas con búsqueda por nombre,
+usuario o correo, 20 por página. Por cuenta muestra correo, verificación,
+cantidad de posts y comentarios, y permite:
+
+- **Suspender**, con un motivo opcional que solo ve la admin, y **reactivar**.
+- **Eliminar**: borra la cuenta y todo lo suyo (posts, comentarios, likes,
+  guardados, seguidores, notificaciones e imágenes). Exige escribir el usuario
+  para confirmar y no se puede deshacer.
+
+La cuenta de `ADMIN_EMAIL` no se puede suspender ni eliminar desde ahí.
+
+### Newsletter
+
+Cualquiera se suscribe con el formulario del sitio (queda en la lista
+`BREVO_NEWSLETTER_LIST_ID`). La admin envía un post desde `/admin#newsletter`:
+
+1. Elige un post publicado y, si quiere, escribe una nota de apertura.
+2. **Enviarme una prueba** manda el correo solo a su cuenta.
+3. **Enviar a la lista** pide una confirmación y crea la campaña en Brevo
+   (asunto = título del post, con portada, resumen y botón de lectura) y la
+   envía en el momento. El post queda marcado con la fecha y el id de la
+   campaña; para reenviarlo hay que marcar "Enviar de nuevo".
+
+Cada correo lleva el enlace de baja de Brevo (`{{ unsubscribe }}`), que exige la
+plataforma. 5 envíos o pruebas por hora por la admin.
 
 ### Comentarios
 
@@ -155,6 +227,8 @@ pantallas muestran "Demasiados intentos. Vuelve a intentarlo en N minutos."
 | Reenviar verificación, olvidé mi contraseña | 10 por hora por IP, 3 por hora por correo |
 | Iniciar sesión con contraseña | 30 por 15 minutos por IP (además del bloqueo de 15 minutos por cuenta tras 5 fallos) |
 | Cambiar contraseña | 10 por hora por cuenta |
+| Subir imágenes | 30 por hora por cuenta |
+| Newsletter (pruebas y envíos de la admin) | 5 por hora |
 | Newsletter | 5 por hora por IP |
 | Búsqueda | 120 por minuto por IP |
 | Comentar | 10 por hora por cuenta |
@@ -175,9 +249,28 @@ práctica corre una vez y nunca pisa ediciones. Las URLs viejas (`/welcome`,
 `/terracore`, `/forgotten-portal-pentesting-dockerlabs`) redirigen a
 `/posts/<slug>`.
 
-Los posts no tienen portada por ahora: se muestra el arte geométrico del
-diseño. El campo "Portada" del editor acepta una URL `https://` o una ruta
-`/images/...`.
+Los posts migrados no tienen portada: se muestra el arte geométrico del diseño.
+El campo "Portada" del editor acepta una imagen subida (ver
+[Imágenes](#imágenes)), una URL `https://` o una ruta `/images/...`.
+
+## Legal
+
+`/privacidad` (política de privacidad, bajo la Ley 1581 de 2012 de Colombia) y
+`/terminos` (términos y condiciones). Se enlazan desde el footer, el registro y
+los botones de OAuth. El texto vive en `src/app/privacidad/page.tsx` y
+`src/app/terminos/page.tsx`; la fecha de "última actualización" está en
+`src/components/LegalPage.tsx` (`LEGAL_UPDATED`) y hay que cambiarla cuando el
+texto cambie.
+
+## Paginación
+
+El home y las categorías muestran 12 posts por página con links Anterior /
+Siguiente (`?page=N`, sin JavaScript). En el home el filtro por categoría es
+`?categoria=ia` y en las categorías el orden es `?orden=populares|lectura`
+(recientes por defecto); la paginación conserva ambos. El destacado encabeza
+solo la primera página. Una página fuera de rango responde 404. `GET
+/api/posts?page=N` usa la misma paginación y devuelve el total en la cabecera
+`X-Total-Count`.
 
 ## Scripts
 
@@ -215,8 +308,9 @@ src/
 │   ├── write/, write/[id]/      # editor
 │   ├── me/                      # cuenta: mis posts, guardados, perfil, contraseña
 │   ├── notifications/           # notificaciones
-│   ├── admin/                   # aprobación, destacado, invitaciones
+│   ├── admin/, admin/users/     # aprobación, destacado, newsletter, invitaciones, usuarios
 │   ├── auth/                    # signin, register, verify, forgot, reset, invite
+│   ├── privacidad/, terminos/   # páginas legales
 │   ├── feed.xml/                # feed RSS
 │   ├── sitemap.ts, robots.ts    # sitemap.xml y robots.txt dinámicos
 │   └── api/                     # API routes
@@ -241,7 +335,7 @@ public/
 | Ruta | Métodos | Qué hace |
 |---|---|---|
 | `/api/auth/[...nextauth]` | GET, POST | NextAuth (credenciales, OAuth, sesión) |
-| `/api/posts` | GET, POST | Lista posts publicados (paginado) / crea un post |
+| `/api/posts` | GET, POST | Lista posts publicados (12 por página, `?page=`) / crea un post |
 | `/api/posts/[id]` | PATCH, DELETE | Edita (solo el autor) / borra (autor o admin) |
 | `/api/comments` | POST | Crea un comentario o respuesta (201 publicado, 202 retenido) |
 | `/api/comments/[id]` | DELETE | Borra un comentario (autor o admin) |
@@ -250,14 +344,16 @@ public/
 | `/api/follow/[userId]` | POST, DELETE | Seguir |
 | `/api/search` | GET | Búsqueda por título, contenido, tags y autor |
 | `/api/newsletter` | POST | Suscribe un correo a la lista de Brevo |
+| `/api/upload` | POST | Sube una imagen a Storage (multipart) y devuelve su URL pública |
 
 Todas las de escritura requieren sesión y tienen límite de frecuencia. Registro,
-verificación, perfil y el panel admin usan server actions
-(`src/app/**/actions.ts`).
+verificación, perfil y el panel admin (aprobaciones, usuarios, newsletter) usan
+server actions (`src/app/**/actions.ts`). El detalle de cada ruta, con cuerpos y
+respuestas, está en [`docs/API.md`](docs/API.md).
 
 ## SEO
 
-- `sitemap.xml` (home, categorías, posts publicados y autores), `robots.txt`
+- `sitemap.xml` (home, categorías, páginas legales, posts publicados y autores), `robots.txt`
   (bloquea API, cuenta, editor, panel y auth) y `feed.xml`, todos dinámicos.
 - Cada post lleva JSON-LD `BlogPosting`; el home, `Blog`. El JSON-LD escapa `<`
   porque incluye texto de usuarios.
@@ -274,7 +370,7 @@ verificación, perfil y el panel admin usan server actions
   mismas primitivas. Ver `DESIGN.md`.
 - Permisos siempre desde la base (`getCurrentUser()` en `src/lib/session.ts`),
   nunca desde el JWT.
-- Antes de un PR: `npm run build` y `npm run lint` tienen que pasar limpio.
+- Antes de un PR: `npm run build`, `npm run lint` y `npm test` tienen que pasar limpio.
   Reglas completas del flujo de ramas y commits en [`CLAUDE.md`](CLAUDE.md).
 
 ## Despliegue
@@ -301,6 +397,11 @@ ramas, commits y el checklist de PR están en [`CLAUDE.md`](CLAUDE.md#git).
 | No aparece el botón de un proveedor | Faltan sus dos variables de entorno |
 | "Demasiados intentos" | Se alcanzó un límite de frecuencia (tabla de arriba). Para limpiarlo en desarrollo: `DELETE FROM "RateLimit";` |
 | Un comentario no aparece | Quedó retenido por la moderación: está en `/admin#comentarios` |
+| "La subida de imágenes no está disponible todavía" | Faltan `SUPABASE_URL` o `SUPABASE_SERVICE_ROLE_KEY` |
+| La subida falla con "No pudimos guardar la imagen" | El bucket no existe, no se llama como `SUPABASE_STORAGE_BUCKET` o la key no es la `service_role`; el detalle sale en el log del server |
+| La imagen se sube pero no se ve | El bucket no es público |
+| "Brevo no aceptó el envío" al mandar la newsletter | API key o lista incorrectas, remitente sin verificar, o la lista no tiene contactos; revisa el log del server |
+| Alguien dice que no puede entrar y su cuenta existe | Puede estar suspendida (`/admin/users`); el login lo dice solo si la contraseña es correcta |
 | `/admin` redirige a `/` | El correo de la sesión no coincide con `ADMIN_EMAIL` |
 | Cambié `schema.prisma` y no se refleja | Falta `npx prisma generate` y `npx prisma migrate dev` |
 

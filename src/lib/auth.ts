@@ -137,6 +137,12 @@ async function githubEmailIsVerified(accessToken: string | undefined, email: str
   return emails.some((e) => e.verified && e.email.toLowerCase() === email);
 }
 
+/** true si la cuenta con ese correo puede entrar; si está suspendida, redirige con el motivo. */
+async function notSuspendedRedirect(email: string): Promise<true | string> {
+  const existing = await db.user.findUnique({ where: { email }, select: { suspendedAt: true } });
+  return existing?.suspendedAt ? '/auth/signin?error=SUSPENDED' : true;
+}
+
 async function registerFailedLogin(userId: string, failedLoginCount: number) {
   const count = failedLoginCount + 1;
   await db.user.update({
@@ -187,6 +193,7 @@ export const authOptions: NextAuthOptions = {
         // Se revisa después de la contraseña: solo quien la conoce se entera
         // de que la cuenta existe y falta verificarla.
         if (!user.emailVerified) throw new Error('EMAIL_NOT_VERIFIED');
+        if (user.suspendedAt) throw new Error('SUSPENDED');
 
         if (user.failedLoginCount > 0 || user.lockedUntil) {
           await db.user.update({ where: { id: user.id }, data: { failedLoginCount: 0, lockedUntil: null } });
@@ -201,10 +208,14 @@ export const authOptions: NextAuthOptions = {
       if (!account || account.type !== 'oauth') return true;
       const email = normalizeEmail((profile?.email as string | undefined) ?? user.email ?? '');
       if (!email) return false;
-      if (account.provider === 'github') return githubEmailIsVerified(account.access_token, email);
+      if (account.provider === 'github') {
+        if (!(await githubEmailIsVerified(account.access_token, email))) return false;
+        return notSuspendedRedirect(email);
+      }
       // Google y LinkedIn (OIDC) informan la verificación en el perfil.
       const verified = (profile as { email_verified?: boolean | string } | undefined)?.email_verified;
-      return verified === true || verified === 'true';
+      if (verified !== true && verified !== 'true') return false;
+      return notSuspendedRedirect(email);
     },
     async jwt({ token, user, trigger }) {
       if (user || trigger === 'update') {
@@ -212,7 +223,7 @@ export const authOptions: NextAuthOptions = {
         const dbUser = id
           ? await db.user.findUnique({
               where: { id },
-              select: { id: true, email: true, name: true, username: true, avatar: true },
+              select: { id: true, email: true, name: true, username: true, avatar: true, sessionVersion: true },
             })
           : null;
         if (dbUser) {
@@ -222,6 +233,8 @@ export const authOptions: NextAuthOptions = {
           token.picture = dbUser.avatar;
           token.username = dbUser.username;
           token.isAdmin = isAdminEmail(dbUser.email);
+          // Solo al iniciar sesión: un `update` no debe renovar una versión ya revocada.
+          if (user) token.sv = dbUser.sessionVersion;
         }
       }
       return token;
@@ -231,6 +244,7 @@ export const authOptions: NextAuthOptions = {
         session.user.id = token.sub;
         session.user.username = token.username ?? '';
         session.user.isAdmin = Boolean(token.isAdmin);
+        session.user.sv = token.sv ?? 0;
         session.user.name = token.name ?? null;
         session.user.image = (token.picture as string | null | undefined) ?? null;
       }

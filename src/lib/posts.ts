@@ -80,13 +80,75 @@ export function toSummary(post: PostWithCounts): PostSummary {
 
 export const publishedWhere = { status: 'published' } satisfies Prisma.PostWhereInput;
 
-export async function getPublishedPosts(where: Prisma.PostWhereInput = {}): Promise<PostSummary[]> {
+export type PostListOptions = {
+  skip?: number;
+  take?: number;
+  orderBy?: Prisma.PostOrderByWithRelationInput | Prisma.PostOrderByWithRelationInput[];
+};
+
+export async function getPublishedPosts(
+  where: Prisma.PostWhereInput = {},
+  options: PostListOptions = {},
+): Promise<PostSummary[]> {
   const posts = await db.post.findMany({
     where: { ...where, ...publishedWhere },
-    orderBy: { publishedAt: 'desc' },
+    orderBy: options.orderBy ?? { publishedAt: 'desc' },
+    skip: options.skip,
+    take: options.take,
     include: summaryInclude,
   });
   return posts.map(toSummary);
+}
+
+export function countPublishedPosts(where: Prisma.PostWhereInput = {}): Promise<number> {
+  return db.post.count({ where: { ...where, ...publishedWhere } });
+}
+
+/** Posts publicados por categoría, para los contadores de los filtros. */
+export async function getCategoryCounts(): Promise<Record<string, number>> {
+  const groups = await db.post.groupBy({ by: ['category'], where: publishedWhere, _count: { _all: true } });
+  return Object.fromEntries(groups.map((g) => [g.category, g._count._all]));
+}
+
+/** El post que encabeza el home: el destacado más reciente o, si no hay, el último publicado. */
+export async function getFeaturedPost(): Promise<PostSummary | null> {
+  const post =
+    (await db.post.findFirst({
+      where: { ...publishedWhere, featured: true },
+      orderBy: { publishedAt: 'desc' },
+      include: summaryInclude,
+    })) ??
+    (await db.post.findFirst({ where: publishedWhere, orderBy: { publishedAt: 'desc' }, include: summaryInclude }));
+  return post ? toSummary(post) : null;
+}
+
+export type CategoryStats = { posts: number; authors: number; minutes: number };
+
+/** Totales del hero de una categoría, calculados en la base (mismo criterio que `calculateReadTime`). */
+export async function getCategoryStats(category: string): Promise<CategoryStats> {
+  const [row] = await db.$queryRaw<CategoryStats[]>`
+    SELECT
+      COUNT(*)::int AS "posts",
+      COUNT(DISTINCT "authorId")::int AS "authors",
+      COALESCE(SUM(GREATEST(3, CEIL(cardinality(regexp_split_to_array(btrim("body"), '[[:space:]]+'))::numeric / 200))), 0)::int AS "minutes"
+    FROM "Post"
+    WHERE "status" = 'published' AND "category" = ${category}`;
+  return row ?? { posts: 0, authors: 0, minutes: 0 };
+}
+
+/**
+ * Posts de una categoría de más largo a más corto. El tiempo de lectura sale
+ * del largo del cuerpo y Prisma no ordena por una expresión, de ahí el SQL.
+ */
+export async function getPublishedPostsByLength(category: string, skip: number, take: number): Promise<PostSummary[]> {
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Post"
+    WHERE "status" = 'published' AND "category" = ${category}
+    ORDER BY length("body") DESC, "publishedAt" DESC, "id"
+    LIMIT ${take} OFFSET ${skip}`;
+  const posts = await db.post.findMany({ where: { id: { in: rows.map((r) => r.id) } }, include: summaryInclude });
+  const byId = new Map(posts.map((p) => [p.id, p]));
+  return rows.flatMap((r) => (byId.has(r.id) ? [toSummary(byId.get(r.id)!)] : []));
 }
 
 /** Qué posts guardó y a cuáles dio like el usuario actual. */

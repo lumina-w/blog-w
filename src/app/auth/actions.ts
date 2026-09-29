@@ -14,6 +14,8 @@ export type FormState = {
   message?: string;
   /** Correo con el que el cliente debe iniciar sesión tras el éxito. */
   email?: string;
+  /** El cliente debe cerrar la sesión actual (se revocaron las sesiones). */
+  signOut?: boolean;
 };
 
 const GENERIC_SENT =
@@ -197,6 +199,8 @@ export async function resetPasswordAction(_prev: FormState, formData: FormData):
       emailVerified: user.emailVerified ?? new Date(),
       failedLoginCount: 0,
       lockedUntil: null,
+      // Si alguien más tenía la sesión abierta, la pierde.
+      sessionVersion: { increment: 1 },
     },
   });
   return { ok: true, email };

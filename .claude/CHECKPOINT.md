@@ -1,7 +1,7 @@
 # Checkpoint — Blog W
 
 **Last updated:** 2026-09-29
-**Branch:** `claude/migrate-next-auth-0l2x22` (follow-up PR into `dev`; #33 is merged)
+**Branch:** `claude/migrate-next-auth-0l2x22` (follow-up PR into `dev`; #33 and #34 are merged)
 
 ## What's Done ✅
 
@@ -55,11 +55,43 @@
       - vitest suite, run in CI (`npm test`)
 - [x] Docs: README, CLAUDE.md, DESIGN.md, ROADMAP.md, `.env.local.example`,
       LinkedIn setup steps in the README
+- [x] Closed the gaps listed as "not included" after #34 (migration
+      `20260929190000_suspension_sessions_newsletter`: `User.suspendedAt`,
+      `suspendedReason`, `sessionVersion`; `Post.newsletterSentAt`,
+      `newsletterCampaignId`):
+      - Image upload: `POST /api/upload` to Supabase Storage with the service
+        role key (server only); type checked by magic bytes (SVG/HTML rejected),
+        4 MB covers and inline images, 2 MB avatars, 30 per hour per account;
+        upload buttons in the editor (cover, image in the body) and in `/me`
+        (photo). `src/lib/supabase.ts` (anon client, unused) is replaced by
+        `src/lib/storage.ts`
+      - User management: `/admin/users` (search, 20 per page, suspend with an
+        internal reason, reactivate, delete with typed confirmation; deletion
+        cascades and removes the user's Storage files). The admin account cannot
+        be touched from there. Suspended accounts cannot log in (password or
+        OAuth) and `getCurrentUser()` treats them as signed out
+      - Session revocation: the JWT carries `sv` (the account's
+        `sessionVersion` at sign-in); `getCurrentUser()` rejects a mismatch.
+        Changing a password (not creating the first one) or resetting it bumps
+        the version, so every open session ends and the person signs in again
+      - Pagination: 12 per page on the home (`?page=`, `?categoria=`) and on
+        categories (`?page=`, `?orden=recientes|populares|lectura`), done in the
+        database; `GET /api/posts` paginates the same way with `X-Total-Count`
+      - Legal: `/privacidad` and `/terminos` (Colombian Ley 1581 de 2012),
+        linked from the footer, sign-up and the OAuth buttons, in the sitemap
+      - Newsletter send: `/admin#newsletter` picks a published post, optional
+        opening note, test send to the admin, then a Brevo campaign to
+        `BREVO_NEWSLETTER_LIST_ID` after a confirmation; the post is stamped and
+        a resend needs an explicit tick. Email body in `src/lib/newsletter.ts`
+        (escaped user text, https-only cover, mandatory `{{ unsubscribe }}`)
+      - `CoverArt` clamps the negative `<rect>` sizes of the `grid` art (a bug of
+        the prototype that logged console errors; nothing visible changes)
+      - Docs: new `docs/API.md` and `AGENTS.md`
 
 ## Verification
 
-- ✅ `npm run lint`, `npx tsc --noEmit`, `npm test` (52 unit tests),
-      `npm run build` (without any DB env)
+- ✅ `npm run lint`, `npx tsc --noEmit`, `npm test` (72 unit tests + 5 that
+      need a database), `npm run build` (without any DB env)
 - ✅ Rate limiter against a real Postgres (`TEST_DATABASE_URL`): 25 concurrent
       calls let exactly 5 through, windows expire, works with a non-UTC session
       timezone
@@ -77,9 +109,19 @@
       counters), every rate limit answering 429 with `Retry-After` and a Spanish
       message, per-IP isolation, sitemap, robots, feed, JSON-LD (including a
       hostile post title), OG tags
-- ⏳ Not exercised against real services: Brevo delivery, Google/GitHub/
-      LinkedIn OAuth round trips, Fontshare fonts (blocked in the sandbox),
-      Supabase, Vercel
+- ✅ Third Playwright run (73 checks) with Supabase Storage and Brevo replaced
+      by a fetch stub that logs each call: pagination and filters, sort orders
+      checked against SQL, legal pages, password change and reset ending other
+      sessions, suspension (login blocked, open session dead, API 401,
+      reactivation), deletion cascade and Storage cleanup, uploads (valid PNG,
+      SVG/HTML disguised as images, 5 MB, wrong kind, no file, no session),
+      editor and profile upload buttons, newsletter test/send/confirm/resend,
+      non-admin redirected. A 9-check smoke run (write, submit, approve,
+      like, save, comment, notifications, search, feed) shows no regressions
+- ⏳ Not exercised against real services: Brevo delivery (including the
+      campaign API and the `{{ unsubscribe }}` tag), Supabase Storage, Google/
+      GitHub/LinkedIn OAuth round trips, Fontshare fonts (blocked in the
+      sandbox), Vercel
 - ⏳ No end-to-end suite is committed (the Playwright scripts ran locally)
 
 ## What's Pending ⏳
@@ -98,7 +140,14 @@
 - [ ] Brevo: `BREVO_API_KEY`, verified sender domain (`BREVO_SENDER_EMAIL`,
       `BREVO_SENDER_NAME`) and, for the newsletter, a contact list
       (`BREVO_NEWSLETTER_LIST_ID`). Without the API key, sign-up with password
-      fails in production on purpose
+      fails in production on purpose. Send the first newsletter as a test
+      before a real send
+- [ ] Supabase Storage: create the public bucket (`blog-lumina`, or the name in
+      `SUPABASE_STORAGE_BUCKET`) and set `SUPABASE_URL` and
+      `SUPABASE_SERVICE_ROLE_KEY`
+- [ ] Have someone with legal knowledge read `/privacidad` and `/terminos`: they
+      are a draft based on what the site actually does (no company registration
+      data, no retention periods beyond "while you have an account")
 - [ ] If the previous seed (`prisma/seed.ts`, removed here) already ran in
       production, the posts exist and the new seed skips them; the author
       account may be named "Lúmina W" / `luminaw`: edit it in `/me`
@@ -112,18 +161,15 @@
       Google/GitHub/LinkedIn login, write → approve → publish
 
 ### Known limitations
-- Covers and avatars are URLs; there is no upload yet (Supabase Storage ready
-  in `src/lib/supabase.ts`, unused), so only the admin realistically adds
-  images to posts
-- No user management (suspend or delete accounts, delete own account, change
-  email) and no way to report a comment
-- The newsletter only collects addresses; nothing is sent when a post is
-  published
-- The home loads every published post (no pagination) and search scans post
-  bodies with `contains`
-- Changing or resetting a password does not end other open sessions (JWT)
-- No privacy policy or terms page, and sign-up stores emails and password
-  hashes
+- Uploads are not compressed or resized, and replacing an image leaves the old
+  file in Storage (deleting an account does clean up its files)
+- A person cannot delete their own account or change their email from `/me`
+  (the admin deletes accounts on request), and there is no way to report a
+  comment
+- The newsletter is sent by hand from `/admin`, one post at a time; nothing is
+  sent automatically when a post is published
+- Search scans post bodies with `contains`; the archive on the home is paginated
+  but a profile page still lists all of the author's posts
 - Structured data and OG are basic: no per-category or per-profile OG image
 - The migrated posts have no cover image (geometric art is used)
 - Fonts come from the Fontshare CDN (no self-hosting)

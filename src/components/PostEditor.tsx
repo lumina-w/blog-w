@@ -1,9 +1,10 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { FormNotice } from '@/components/auth/FormNotice';
+import { ImageUpload } from '@/components/ImageUpload';
 import { MarkdownBody } from '@/components/MarkdownBody';
 import { CATEGORIES } from '@/lib/categories';
 
@@ -41,6 +42,20 @@ export function PostEditor({ post, isAdmin }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+
+  // Inserta la imagen subida como Markdown donde estaba el cursor.
+  function insertImage(url: string) {
+    const markdown = `![Descripción de la imagen](${url})`;
+    const el = bodyRef.current;
+    const start = el?.selectionStart ?? body.length;
+    const end = el?.selectionEnd ?? body.length;
+    const prefix = start > 0 && body[start - 1] !== '\n' ? '\n\n' : '';
+    const next = `${body.slice(0, start)}${prefix}${markdown}\n\n${body.slice(end)}`;
+    setBody(next);
+    setTab('write');
+    setError('');
+  }
 
   const statusNote = !post
     ? null
@@ -62,7 +77,10 @@ export function PostEditor({ post, isAdmin }: Props) {
         body,
         category,
         cover,
-        tags: tags.split(',').map((t) => t.trim()).filter(Boolean),
+        tags: tags
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
       }),
     }).catch(() => null);
     setPending(false);
@@ -156,25 +174,47 @@ export function PostEditor({ post, isAdmin }: Props) {
         <label className="field__label" htmlFor="cover">
           Portada (opcional)
         </label>
-        <input
-          id="cover"
-          className="input"
-          value={cover}
-          onChange={(e) => setCover(e.target.value)}
-          placeholder="https://… o /images/…"
-        />
-        <span className="field__hint">Sin portada se usa el arte geométrico del blog.</span>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <input
+            id="cover"
+            className="input"
+            value={cover}
+            onChange={(e) => setCover(e.target.value)}
+            placeholder="https://… o /images/…"
+            style={{ flex: 1, minWidth: '220px' }}
+          />
+          <ImageUpload
+            kind="cover"
+            label="Subir imagen"
+            onUploaded={(url) => {
+              setCover(url);
+              setError('');
+            }}
+            onError={setError}
+          />
+          {cover && (
+            <button type="button" className="comment__action" onClick={() => setCover('')}>
+              Quitar
+            </button>
+          )}
+        </div>
+        <span className="field__hint">
+          JPG, PNG, WebP o GIF, hasta 4 MB. Sin portada se usa el arte geométrico del blog.
+        </span>
       </div>
 
       <div className="field">
         <div className="auth__row">
           <span className="field__label">Contenido</span>
           <div className="editor-tabs">
-            <button
-              type="button"
-              className={`chip ${tab === 'write' ? 'active' : ''}`}
-              onClick={() => setTab('write')}
-            >
+            <ImageUpload
+              kind="inline"
+              label="Insertar imagen"
+              onUploaded={insertImage}
+              onError={setError}
+              className="chip"
+            />
+            <button type="button" className={`chip ${tab === 'write' ? 'active' : ''}`} onClick={() => setTab('write')}>
               Escribir
             </button>
             <button
@@ -189,12 +229,15 @@ export function PostEditor({ post, isAdmin }: Props) {
         {tab === 'write' ? (
           <textarea
             id="body"
+            ref={bodyRef}
             aria-label="Contenido en Markdown"
             className="input input--mono"
             rows={24}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder={'## Un subtítulo\n\nEscribe en Markdown: **negrita**, `código`, listas, tablas, imágenes y bloques de código.'}
+            placeholder={
+              '## Un subtítulo\n\nEscribe en Markdown: **negrita**, `código`, listas, tablas, imágenes y bloques de código.'
+            }
           />
         ) : (
           <div className="editor-preview">
@@ -203,7 +246,9 @@ export function PostEditor({ post, isAdmin }: Props) {
             </div>
           </div>
         )}
-        <span className="field__hint">Markdown con tablas (GFM). Los encabezados ## y ### arman la tabla de contenidos.</span>
+        <span className="field__hint">
+          Markdown con tablas (GFM). Los encabezados ## y ### arman la tabla de contenidos.
+        </span>
       </div>
 
       <div className="form-actions">

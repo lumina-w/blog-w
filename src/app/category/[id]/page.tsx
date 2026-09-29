@@ -3,23 +3,41 @@ import { notFound } from 'next/navigation';
 
 import { CategoryFeed } from '@/components/CategoryFeed';
 import { Newsletter } from '@/components/Newsletter';
-import { getCategory } from '@/lib/categories';
-import { getPublishedPosts } from '@/lib/posts';
+import { getCategory, parseCategorySort } from '@/lib/categories';
+import { paginate, parsePage } from '@/lib/pagination';
+import { getCategoryStats, getPublishedPosts, getPublishedPostsByLength } from '@/lib/posts';
 
 type Params = Promise<{ id: string }>;
+type SearchParams = Promise<{ page?: string; orden?: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const cat = getCategory((await params).id);
   return cat ? { title: cat.name, description: cat.blurb } : { title: 'Categoría no encontrada' };
 }
 
-export default async function CategoryPage({ params }: { params: Params }) {
+export default async function CategoryPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const cat = getCategory((await params).id);
   if (!cat) notFound();
+  const query = await searchParams;
+  const sort = parseCategorySort(query.orden);
 
-  const posts = await getPublishedPosts({ category: cat.id });
-  const authorCount = new Set(posts.map((p) => p.author.id)).size;
-  const minutes = posts.reduce((s, p) => s + p.readMinutes, 0);
+  const stats = await getCategoryStats(cat.id);
+  const pageInfo = paginate(stats.posts, parsePage(query.page));
+  if (pageInfo.outOfRange) notFound();
+  const { skip, take } = pageInfo;
+
+  const posts =
+    sort === 'lectura'
+      ? await getPublishedPostsByLength(cat.id, skip, take)
+      : await getPublishedPosts(
+          { category: cat.id },
+          {
+            skip,
+            take,
+            orderBy:
+              sort === 'populares' ? [{ likes: { _count: 'desc' } }, { publishedAt: 'desc' }] : { publishedAt: 'desc' },
+          },
+        );
 
   return (
     <>
@@ -30,19 +48,25 @@ export default async function CategoryPage({ params }: { params: Params }) {
           <p className="section-hero__sub">{cat.blurb}</p>
           <div className="section-hero__meta">
             <span>
-              <strong>{posts.length}</strong> {posts.length === 1 ? 'post' : 'posts'}
+              <strong>{stats.posts}</strong> {stats.posts === 1 ? 'post' : 'posts'}
             </span>
             <span>
-              <strong>{authorCount}</strong> {authorCount === 1 ? 'autor' : 'autores'}
+              <strong>{stats.authors}</strong> {stats.authors === 1 ? 'autor' : 'autores'}
             </span>
             <span>
-              <strong>{minutes}</strong> {minutes === 1 ? 'minuto' : 'minutos'} en total
+              <strong>{stats.minutes}</strong> {stats.minutes === 1 ? 'minuto' : 'minutos'} en total
             </span>
           </div>
         </div>
       </section>
 
-      <CategoryFeed posts={posts} />
+      <CategoryFeed
+        posts={posts}
+        basePath={`/category/${cat.id}`}
+        sort={sort}
+        page={pageInfo.page}
+        totalPages={pageInfo.totalPages}
+      />
 
       <Newsletter />
     </>

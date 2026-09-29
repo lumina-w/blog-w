@@ -1,7 +1,11 @@
 'use client';
 
+import { signOut } from 'next-auth/react';
+import { useEffect, useState } from 'react';
+
 import { changePasswordAction, updateProfileAction } from '@/app/me/actions';
 import { FormNotice } from '@/components/auth/FormNotice';
+import { ImageUpload } from '@/components/ImageUpload';
 import { useFormAction } from '@/components/useFormAction';
 
 type Profile = {
@@ -15,12 +19,14 @@ type Profile = {
 
 export function ProfileForm({ profile }: { profile: Profile }) {
   const [state, onSubmit, pending] = useFormAction(updateProfileAction);
+  const [avatar, setAvatar] = useState(profile.avatar ?? '');
+  const [uploadError, setUploadError] = useState('');
   return (
     <form className="panel form-grid" onSubmit={onSubmit}>
       <div className="panel__head" style={{ marginBottom: 0 }}>
         <h2>Perfil</h2>
       </div>
-      <FormNotice error={state.error} message={state.message} />
+      <FormNotice error={uploadError || state.error} message={state.message} />
       <div className="field">
         <label className="field__label" htmlFor="name">
           Nombre
@@ -63,14 +69,40 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         <label className="field__label" htmlFor="avatar">
           Foto (URL)
         </label>
-        <input id="avatar" name="avatar" className="input" defaultValue={profile.avatar ?? ''} placeholder="https://…" />
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <input
+            id="avatar"
+            name="avatar"
+            className="input"
+            value={avatar}
+            onChange={(e) => setAvatar(e.target.value)}
+            placeholder="https://…"
+            style={{ flex: 1, minWidth: '220px' }}
+          />
+          <ImageUpload
+            kind="avatar"
+            label="Subir foto"
+            onUploaded={(url) => {
+              setAvatar(url);
+              setUploadError('');
+            }}
+            onError={setUploadError}
+          />
+        </div>
+        <span className="field__hint">JPG, PNG, WebP o GIF, hasta 2 MB. Recuerda guardar el perfil.</span>
       </div>
       {(['website', 'linkedin', 'github', 'x'] as const).map((key) => (
         <div className="field" key={key}>
           <label className="field__label" htmlFor={key}>
             {{ website: 'Sitio web', linkedin: 'LinkedIn', github: 'GitHub', x: 'X' }[key]}
           </label>
-          <input id={key} name={key} className="input" defaultValue={profile.links[key] ?? ''} placeholder="https://…" />
+          <input
+            id={key}
+            name={key}
+            className="input"
+            defaultValue={profile.links[key] ?? ''}
+            placeholder="https://…"
+          />
         </div>
       ))}
       <div className="form-actions">
@@ -84,13 +116,21 @@ export function ProfileForm({ profile }: { profile: Profile }) {
 
 export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
   const [state, onSubmit, pending] = useFormAction(changePasswordAction);
+
+  // Cambiar la contraseña revoca todas las sesiones: se limpia la cookie y se
+  // vuelve a iniciar sesión.
+  useEffect(() => {
+    if (state.signOut) void signOut({ callbackUrl: '/auth/signin?changed=1' });
+  }, [state.signOut]);
   return (
     <form className="panel form-grid" onSubmit={onSubmit}>
       <div className="panel__head" style={{ marginBottom: 0 }}>
         <h2>{hasPassword ? 'Contraseña' : 'Crear contraseña'}</h2>
       </div>
       {!hasPassword && (
-        <p style={{ fontSize: '13.5px' }}>Entras con Google, GitHub o LinkedIn. Crea una contraseña para entrar también con tu correo.</p>
+        <p style={{ fontSize: '13.5px' }}>
+          Entras con Google, GitHub o LinkedIn. Crea una contraseña para entrar también con tu correo.
+        </p>
       )}
       <FormNotice error={state.error} message={state.message} />
       {hasPassword && (
@@ -98,7 +138,14 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
           <label className="field__label" htmlFor="current">
             Contraseña actual
           </label>
-          <input id="current" name="current" type="password" className="input" autoComplete="current-password" required />
+          <input
+            id="current"
+            name="current"
+            type="password"
+            className="input"
+            autoComplete="current-password"
+            required
+          />
         </div>
       )}
       <div className="field">

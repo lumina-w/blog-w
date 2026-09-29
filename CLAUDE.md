@@ -7,8 +7,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Blog oficial de Lúmina W (studio de software en Medellín), en `blog.luminaw.co`.
 IA, diseño y desarrollo de producto, con comunidad: cuentas, likes, guardados,
 comentarios threaded, perfiles y follow. Cualquier cuenta escribe posts, pero
-solo se publican cuando la admin (`ADMIN_EMAIL`) los aprueba. Contenido
-persistido en Postgres (Supabase) como Markdown.
+solo se publican cuando la admin (`ADMIN_EMAIL`) los aprueba. La admin también
+suspende o elimina cuentas y envía los posts por newsletter. Contenido
+persistido en Postgres (Supabase) como Markdown; las imágenes, en Supabase
+Storage.
 
 **Stack actual.** Next.js 15 + Prisma + Supabase + NextAuth, desplegado en
 Vercel. El sitio anterior era Astro + Decap CMS; de él quedan las imágenes de
@@ -164,7 +166,7 @@ debería necesitarlos para verificar que el código compila (por eso el layout e
 ## Seguridad
 
 Los secrets (`DATABASE_URL`, `DIRECT_URL`, `NEXTAUTH_SECRET`, credenciales
-OAuth de Google/GitHub/LinkedIn, keys de Supabase, `BREVO_API_KEY`,
+OAuth de Google/GitHub/LinkedIn, `SUPABASE_SERVICE_ROLE_KEY`, `BREVO_API_KEY`,
 `ADMIN_EMAIL`) viven en `.env.local` (no versionado) y en las env vars de Vercel
 en producción. `.env.local.example` documenta las variables requeridas sin
 valores reales; que siga así.
@@ -172,7 +174,10 @@ valores reales; que siga así.
 Reglas que no se rompen al tocar auth o contenido:
 
 - Los permisos (admin, autoría) se leen de la base con `getCurrentUser()`
-  (`src/lib/session.ts`), nunca del JWT.
+  (`src/lib/session.ts`), nunca del JWT. Esa función devuelve null para una
+  cuenta suspendida y para un token cuya versión de sesión (`sv`) ya no coincide
+  con `User.sessionVersion`; cambiar o restablecer la contraseña sube ese
+  número. Quien agregue otra forma de leer la sesión debe pasar por ella.
 - El cuerpo de un post es Markdown que pasa por `rehype-sanitize`
   (`MarkdownBody`). No agregues `dangerouslySetInnerHTML` ni amplíes el schema
   de sanitize sin motivo. Los comentarios no admiten HTML. La única excepción es
@@ -191,6 +196,17 @@ Reglas que no se rompen al tocar auth o contenido:
   en API routes, `checkRateLimits` en server actions).
 - Los comentarios pasan por `moderateComment` (`src/lib/moderation.ts`): un
   comentario retenido solo lo ven su autora y la admin, y no se responde a él.
+- Toda subida de imagen pasa por `POST /api/upload`: exige sesión, limita
+  frecuencia y verifica el tipo por los bytes (`detectImageType`,
+  `src/lib/image-type.ts`), nunca por la extensión ni el `Content-Type`. Solo
+  JPG, PNG, WebP y GIF: un SVG puede llevar scripts. La service role key solo se
+  usa en `src/lib/storage.ts`, en el server.
+- El HTML de un correo de newsletter escapa todo texto de usuario y solo pinta
+  portadas `https` (`src/lib/newsletter.ts`); Brevo exige el link de baja
+  (`{{ unsubscribe }}`).
+- Las acciones de la admin (`src/app/admin/actions.ts`) llaman a
+  `requireAdminAction()`. Nunca actúes sobre la cuenta de `ADMIN_EMAIL` desde el
+  panel de usuarios.
 
 Si conectás Supabase desde el marketplace nativo de Vercel, la integración
 arma sus propias env vars (`POSTGRES_URL`, `POSTGRES_PRISMA_URL`, etc.) con
@@ -201,9 +217,10 @@ copiados del connection string real.
 ## Base de datos
 
 PostgreSQL vía Supabase, con Prisma como ORM. El schema vive en
-`prisma/schema.prisma`: `User` (con `username` único, `passwordHash` opcional y
-contadores de bloqueo), `Post` (Markdown, `status`: `draft`, `pending`,
-`published`, `rejected`; `featured`, `tags`, `reviewNote`), `Comment` (threaded
+`prisma/schema.prisma`: `User` (con `username` único, `passwordHash` opcional, contadores de bloqueo,
+`suspendedAt`/`suspendedReason` y `sessionVersion`), `Post` (Markdown, `status`: `draft`, `pending`,
+`published`, `rejected`; `featured`, `tags`, `reviewNote`, `newsletterSentAt` y
+`newsletterCampaignId`), `Comment` (threaded
 vía `parentId`; `status`: `published`, `pending`, `rejected`, con
 `moderationReason` y `moderatedAt`), `RateLimit` (contadores del limitador), `Like`, `Favorite` (el "Guardar"), `Follow`, `Notification`
 (con `message` y `link` ya resueltos), `Invitation` (guarda el hash del token),
@@ -232,7 +249,7 @@ de solo lectura (`git status`, `git log`, `git diff`, `ls`, `find`, `grep`,
 | Base de datos | PostgreSQL (Supabase) vía Prisma ORM |
 | Auth | NextAuth.js: email y contraseña, Google, GitHub, LinkedIn |
 | Contenido | Markdown (GFM) con `react-markdown`, `remark-gfm`, `rehype-raw`, `rehype-sanitize` |
-| Storage | Supabase Storage (reservado; hoy las portadas y fotos son URLs) |
+| Storage | Supabase Storage: portadas, fotos de perfil e imágenes de los posts (`src/lib/storage.ts`) |
 | Email | Brevo: verificación, reset, notificaciones y newsletter |
 | Deploy | Vercel |
 
@@ -242,24 +259,30 @@ de solo lectura (`git status`, `git log`, `git diff`, `ls`, `find`, `grep`,
 `category/[id]`, `profile/[username]` (autor, por `username` no por `id`),
 `search`, `write` y `write/[id]` (editor), `me` (cuenta: mis posts, guardados,
 perfil, contraseña), `notifications`, `admin` (aprobación de posts y comentarios,
-destacado, invitaciones, solo `ADMIN_EMAIL`), `auth/*` (signin, register,
-verify, forgot, reset, invite/[token]), `feed.xml`, `sitemap.ts` y `robots.ts`
-(dinámicos; no hay `public/robots.txt`, chocaría con `robots.ts`). Las API routes viven en
-`src/app/api/*/route.ts`: `posts`, `posts/[id]`, `comments`, `comments/[id]`,
-`likes`, `favorites`, `follow/[userId]`, `search`, `newsletter` y
-`auth/[...nextauth]`. Registro, verificación, perfil y panel admin usan server
-actions (`src/app/**/actions.ts`).
+destacado, newsletter, invitaciones, solo `ADMIN_EMAIL`), `admin/users`
+(usuarios: buscar, suspender, eliminar), `privacidad` y `terminos`, `auth/*`
+(signin, register, verify, forgot, reset, invite/[token]), `feed.xml`,
+`sitemap.ts` y `robots.ts` (dinámicos; no hay `public/robots.txt`, chocaría con
+`robots.ts`). Las API routes viven en `src/app/api/*/route.ts`: `posts`,
+`posts/[id]`, `comments`, `comments/[id]`, `likes`, `favorites`,
+`follow/[userId]`, `search`, `newsletter`, `upload` y `auth/[...nextauth]`.
+Registro, verificación, perfil y panel admin usan server actions
+(`src/app/**/actions.ts`). Cada ruta está documentada en `docs/API.md`: al
+cambiar o agregar una, actualízalo.
 
 **Auth.** `src/lib/auth.ts` configura NextAuth con `PrismaAdapter` (con
 `createUser`, `getUserByEmail` y `linkAccount` sobrescritos porque el `User`
 exige `username` y usa `avatar` en vez de `image`), sesión JWT y cuatro formas
-de entrar: credenciales (bcrypt, bloqueo de 15 minutos tras 5 intentos) y los
+de entrar: credenciales (bcrypt, bloqueo de 15 minutos tras 5 intentos; una
+cuenta suspendida no entra) y los
 providers Google, GitHub y LinkedIn (OpenID Connect), estos tres con
 `allowDangerousEmailAccountLinking`. Solo se registran los providers con sus
 variables definidas. El registro con contraseña crea la cuenta sin verificar y
 manda un link por Brevo; se activa en `/auth/verify` con el link más la
 contraseña. La invitación (`/admin` genera el link, `/auth/invite/[token]` lo
 consume) solo precarga el correo y lo da por verificado; no da permisos extra.
+El JWT guarda `sv` (la `sessionVersion` de la cuenta al iniciar sesión); cambiar
+o restablecer la contraseña la sube y cierra todas las sesiones abiertas.
 Detalle en el README, sección Auth.
 
 **Publicación.** Cualquier cuenta escribe en `/write`. "Enviar a revisión" deja
@@ -270,6 +293,15 @@ publica directo. La lógica vive en `src/lib/post-write.ts` y la validación pur
 en `src/lib/post-input.ts`. Los comentarios retenidos se aprueban o rechazan en
 `/admin#comentarios` (`src/app/admin/actions.ts`); los avisos de un comentario
 publicado salen de `src/lib/comments.ts`.
+
+**Imágenes, usuarios y newsletter.** `POST /api/upload` sube a Supabase Storage
+(`<idUsuario>/<cover|avatar|inline>/<uuid>.<ext>`, 4 MB o 2 MB en avatares);
+`ImageUpload` es el botón que usan el editor y `/me`. `/admin/users` suspende,
+reactiva y elimina cuentas (al eliminar se borran también sus archivos de
+Storage). `/admin#newsletter` manda la prueba o crea y envía la campaña de Brevo
+de un post publicado (`sendNewsletterAction`; el HTML sale de
+`buildNewsletterHtml`). Home y categorías se paginan en la base
+(`src/lib/pagination.ts`, `Pagination`): el filtro y el orden viajan en la URL.
 
 **Componentes.** `Nav`, `PostCard`, `PostRow`, `Comments`, `PostEditor` y los
 formularios son client components; las páginas son server components que
@@ -308,10 +340,10 @@ Los tres posts que existían como Markdown en el sitio Astro (`welcome`,
 producción. Sus URLs viejas (`/<slug>`) redirigen a `/posts/<slug>`
 (`next.config.ts`).
 
-Los posts no tienen portada por ahora: sin imagen se dibuja el arte geométrico
-del diseño (`CoverArt`, `coverFor` en `src/lib/cover.ts`). El campo de portada
-acepta una URL `https://` o una ruta `/images/...`. Las imágenes de marca (logo,
-iconos) viven en `public/`.
+Sin portada se dibuja el arte geométrico del diseño (`CoverArt`, `coverFor` en
+`src/lib/cover.ts`); los tres posts migrados no tienen. El campo de portada
+acepta una imagen subida, una URL `https://` o una ruta `/images/...`. Las
+imágenes de marca (logo, iconos) viven en `public/`.
 
 ## Restricciones
 
