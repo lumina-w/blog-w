@@ -179,8 +179,9 @@ listan por qué hacen y quién puede.
 | `verifyEmailAction` | Público | Activa la cuenta con el token del correo más la contraseña |
 | `resendVerificationAction`, `forgotPasswordAction` | Público | Reenvían la verificación / mandan el link de restablecimiento; siempre responden lo mismo |
 | `resetPasswordAction` | Token del correo | Cambia la contraseña y **cierra todas las sesiones abiertas** |
-| `updateProfileAction` | Sesión | Nombre, usuario, rol, bio, foto y links |
-| `changePasswordAction` | Sesión | Cambia la contraseña (pide la actual) y cierra todas las sesiones, incluida esta. Crear la primera contraseña no cierra sesiones |
+| `updateProfileAction` | Sesión | Nombre, usuario, rol, bio, foto y links. La foto solo puede ser una imagen que la cuenta subió por `/api/upload` (`kind=avatar`), la que ya tenía o ninguna; cualquier otra URL se rechaza |
+| `sendPasswordCodeAction` | Sesión | Solo cuentas sin contraseña (OAuth): manda al correo de la cuenta un código de 8 caracteres alfanuméricos, válido 10 minutos. 3 por hora |
+| `changePasswordAction` | Sesión | Con contraseña: pide la actual, cambia y cierra todas las sesiones, incluida esta. Sin contraseña: pide el código del correo y crea la primera contraseña, sin cerrar sesiones |
 | `approvePost`, `rejectPost`, `toggleFeatured` | Admin | Aprobar, devolver con nota y destacar posts |
 | `approveComment`, `rejectComment` | Admin | Resolver comentarios retenidos |
 | `createInvitationAction`, `revokeInvitation` | Admin | Invitaciones de 7 días (el link se muestra una vez) |
