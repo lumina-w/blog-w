@@ -1,51 +1,89 @@
+import { Analytics } from '@vercel/analytics/next';
 import type { Metadata } from 'next';
-import { Poppins, Raleway } from 'next/font/google';
-import { Analytics } from '@vercel/analytics/react';
 
 import { Footer } from '@/components/Footer';
-import { Navbar } from '@/components/Navbar';
-import { Providers } from '@/components/Providers';
-import { ReadingProgress } from '@/components/ReadingProgress';
+import { Nav } from '@/components/Nav';
+import { ViewerProvider } from '@/components/ViewerProvider';
+import { db } from '@/lib/db';
+import { initials } from '@/lib/format';
+import { getPublishedAuthors, getViewerState } from '@/lib/posts';
+import { getCurrentUser } from '@/lib/session';
+import { DEFAULT_OG_IMAGE, SITE, SITE_URL } from '@/lib/site';
 
 import '@/styles/globals.css';
 
-const poppins = Poppins({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-heading',
-});
-
-const raleway = Raleway({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-body',
-});
+// Nav (sesión, notificaciones) y footer (autores) salen de la base en cada
+// request. Además evita que `next build` intente prerenderizar páginas contra
+// una base que en CI no existe.
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: {
-    default: 'Blog | Lúmina W',
-    template: '%s | Blog Lúmina W',
+    default: `${SITE.name} · ${SITE.brand}`,
+    template: `%s · ${SITE.name}`,
   },
-  description:
-    'Ideas sobre desarrollo de software, SaaS, seguridad y producto. Por el equipo de Lúmina W.',
-  metadataBase: new URL('https://blog.luminaw.co'),
+  description: SITE.description,
+  metadataBase: new URL(SITE_URL),
+  icons: { icon: '/brand/logo.ico' },
+  alternates: { types: { 'application/rss+xml': '/feed.xml' } },
+  openGraph: {
+    siteName: `${SITE.name} · ${SITE.brand}`,
+    locale: 'es_CO',
+    type: 'website',
+    images: [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 675, alt: `${SITE.name} · ${SITE.brand}` }],
+  },
+  twitter: { card: 'summary_large_image' },
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+// Cabinet Grotesk + Switzer desde Fontshare, como indica el design system
+// (licencia ITF Free Font: uso web permitido vía su CDN).
+const FONTS_URL =
+  'https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@700,800&f[]=switzer@400,500,600&display=swap';
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const user = await getCurrentUser();
+  const [authors, viewer, unread] = await Promise.all([
+    getPublishedAuthors(),
+    getViewerState(user?.id),
+    user ? db.notification.count({ where: { userId: user.id, read: false } }) : Promise.resolve(0),
+  ]);
+
   return (
-    <html lang="es" className={`${poppins.variable} ${raleway.variable}`}>
-      <body>
-        <Providers>
-          <Navbar />
-          <ReadingProgress />
-          <main id="main-content">{children}</main>
-          <Footer />
-          {process.env.NEXT_PUBLIC_VERCEL_ANALYTICS === 'true' && <Analytics />}
-        </Providers>
+    <html lang="es">
+      <head>
+        <link rel="preconnect" href="https://api.fontshare.com" />
+        <link rel="preconnect" href="https://cdn.fontshare.com" crossOrigin="anonymous" />
+        <link rel="stylesheet" href={FONTS_URL} />
+      </head>
+      {/* Valores por defecto del panel de tweaks del prototipo: feed
+          editorial, acento estándar, covers geométricos. */}
+      <body className="density-editorial accent-standard cover-image">
+        <ViewerProvider
+          userId={user?.id ?? null}
+          isAdmin={user?.isAdmin ?? false}
+          bookmarks={viewer.bookmarks}
+          likes={viewer.likes}
+        >
+          <Nav
+            user={
+              user
+                ? {
+                    name: user.name,
+                    username: user.username,
+                    avatar: user.avatar,
+                    initials: initials(user.name),
+                    isAdmin: user.isAdmin,
+                  }
+                : null
+            }
+            unread={unread}
+          />
+          <main id="main-content" className="with-nav">
+            {children}
+          </main>
+          <Footer authors={authors} />
+        </ViewerProvider>
+        {process.env.NEXT_PUBLIC_VERCEL_ANALYTICS === 'true' && <Analytics />}
       </body>
     </html>
   );

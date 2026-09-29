@@ -30,3 +30,30 @@ export function calculateReadTime(body: string): number {
   const words = body.trim().split(/\s+/).filter(Boolean).length;
   return Math.max(MIN_READ_TIME, Math.ceil(words / WORDS_PER_MINUTE));
 }
+
+export function normalizeEmail(email: string | null | undefined): string {
+  return (email ?? '').trim().toLowerCase();
+}
+
+// Validación de forma, no de existencia: la verificación real es el link por
+// correo.
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function isValidEmail(email: string): boolean {
+  return email.length <= 254 && EMAIL_REGEX.test(email);
+}
+
+/** Solo rutas internas como destino post-login: evita open redirects. */
+export function safeCallbackUrl(value: string | null | undefined, fallback = '/'): string {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return fallback;
+  return value;
+}
+
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
