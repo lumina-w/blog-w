@@ -91,7 +91,7 @@ export function PostEditor({ post, isAdmin }: Props) {
       return;
     }
     if (action === 'publish') return router.push(`/posts/${data.slug}`);
-    if (action === 'submit') return router.push('/me?enviado=1');
+    if (action === 'submit') return router.push('/me?submitted=1');
     setMessage('Borrador guardado.');
     if (!id) {
       setId(data.id);
