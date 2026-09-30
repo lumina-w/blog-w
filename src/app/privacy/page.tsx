@@ -132,7 +132,7 @@ export default function PrivacyPage() {
       <h2 id="cambios">Cambios</h2>
       <p>
         Si esta política cambia, publicaremos la nueva versión aquí con su fecha de actualización. Los términos de uso
-        del blog están en <Link href="/terminos">Términos y condiciones</Link>.
+        del blog están en <Link href="/terms">Términos y condiciones</Link>.
       </p>
     </LegalPage>
   );

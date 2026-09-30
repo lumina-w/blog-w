@@ -260,7 +260,7 @@ de solo lectura (`git status`, `git log`, `git diff`, `ls`, `find`, `grep`,
 `search`, `write` y `write/[id]` (editor), `me` (cuenta: mis posts, guardados,
 perfil, contraseña), `notifications`, `admin` (aprobación de posts y comentarios,
 destacado, newsletter, invitaciones, solo `ADMIN_EMAIL`), `admin/users`
-(usuarios: buscar, suspender, eliminar), `privacidad` y `terminos`, `auth/*`
+(usuarios: buscar, suspender, eliminar), `privacy` y `terms`, `auth/*`
 (signin, register, verify, forgot, reset, invite/[token]), `feed.xml`,
 `sitemap.ts` y `robots.ts` (dinámicos; no hay `public/robots.txt`, chocaría con
 `robots.ts`). Las API routes viven en `src/app/api/*/route.ts`: `posts`,
@@ -296,6 +296,8 @@ publicado salen de `src/lib/comments.ts`.
 
 **Imágenes, usuarios y newsletter.** `POST /api/upload` sube a Supabase Storage
 (`<idUsuario>/<cover|avatar|inline>/<uuid>.<ext>`, 4 MB o 2 MB en avatares);
+JPG, PNG y WebP se corrigen por orientación, se limitan por dimensión y se
+guardan como WebP; los GIF se conservan para mantener su animación.
 `ImageUpload` es el botón que usan el editor y `/me`. `/admin/users` suspende,
 reactiva y elimina cuentas (al eliminar se borran también sus archivos de
 Storage). `/admin#newsletter` manda la prueba o crea y envía la campaña de Brevo
@@ -303,7 +305,8 @@ de un post publicado (`sendNewsletterAction`; el HTML sale de
 `buildNewsletterHtml`). La newsletter puede tener su propio remitente
 (`BREVO_NEWSLETTER_SENDER_EMAIL`/`_NAME`, resuelto en `src/lib/senders.ts`); el
 resto de los correos usa `BREVO_SENDER_EMAIL`/`_NAME`. Home y categorías se paginan en la base
-(`src/lib/pagination.ts`, `Pagination`): el filtro y el orden viajan en la URL.
+(`src/lib/pagination.ts`, `Pagination`): el filtro y el orden viajan en la URL
+con `category` y `sort`.
 
 **Componentes.** `Nav`, `PostCard`, `PostRow`, `Comments`, `PostEditor` y los
 formularios son client components; las páginas son server components que

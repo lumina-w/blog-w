@@ -24,7 +24,7 @@ export function Footer({ authors }: { authors: AuthorSummary[] }) {
             <ul>
               {CATEGORIES.map((c) => (
                 <li key={c.id}>
-                  <Link href={`/category/${c.id}`}>{c.name}</Link>
+                  <Link href={`/category/${c.slug}`}>{c.name}</Link>
                 </li>
               ))}
             </ul>
@@ -63,10 +63,10 @@ export function Footer({ authors }: { authors: AuthorSummary[] }) {
                 <a href="/feed.xml">RSS</a>
               </li>
               <li>
-                <Link href="/privacidad">Privacidad</Link>
+                <Link href="/privacy">Privacidad</Link>
               </li>
               <li>
-                <Link href="/terminos">Términos</Link>
+                <Link href="/terms">Términos</Link>
               </li>
             </ul>
           </div>

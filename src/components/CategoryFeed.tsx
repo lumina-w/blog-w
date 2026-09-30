@@ -12,9 +12,9 @@ import { pageHref } from '@/lib/pagination';
 import type { PostSummary } from '@/lib/posts';
 
 const SORT_LABELS: { id: CategorySort; label: string }[] = [
-  { id: 'recientes', label: 'Recientes' },
-  { id: 'populares', label: 'Más leídos' },
-  { id: 'lectura', label: 'Lectura larga' },
+  { id: 'recent', label: 'Recientes' },
+  { id: 'popular', label: 'Más leídos' },
+  { id: 'long-read', label: 'Lectura larga' },
 ];
 
 type Props = {
@@ -39,7 +39,7 @@ export function CategoryFeed({ posts, basePath, sort, page, totalPages }: Props)
             <Link
               key={s.id}
               className={`chip ${sort === s.id ? 'active' : ''}`}
-              href={pageHref(basePath, { orden: s.id === 'recientes' ? undefined : s.id }, 1)}
+              href={pageHref(basePath, { sort: s.id === 'recent' ? undefined : s.id }, 1)}
               aria-current={sort === s.id ? 'true' : undefined}
             >
               {s.label}
@@ -85,7 +85,7 @@ export function CategoryFeed({ posts, basePath, sort, page, totalPages }: Props)
           )}
           <Pagination
             basePath={basePath}
-            params={{ orden: sort === 'recientes' ? undefined : sort }}
+            params={{ sort: sort === 'recent' ? undefined : sort }}
             page={page}
             totalPages={totalPages}
           />

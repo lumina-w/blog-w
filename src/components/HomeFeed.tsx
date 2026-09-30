@@ -4,7 +4,7 @@ import { IconArrowRight } from '@/components/icons';
 import { Pagination } from '@/components/Pagination';
 import { PostCard } from '@/components/PostCard';
 import { PostRow } from '@/components/PostRow';
-import { CATEGORIES } from '@/lib/categories';
+import { CATEGORIES, getCategory } from '@/lib/categories';
 import { pageHref } from '@/lib/pagination';
 import type { PostSummary } from '@/lib/posts';
 
@@ -25,7 +25,8 @@ type Props = {
 export function HomeFeed({ posts, total, counts, totalAll, activeCat, page, totalPages }: Props) {
   const recent = posts.slice(0, 6);
   const more = posts.slice(6);
-  const catParam = activeCat === 'all' ? undefined : activeCat;
+  const activeCategory = activeCat === 'all' ? undefined : getCategory(activeCat);
+  const catParam = activeCategory?.slug;
 
   return (
     <>
@@ -43,14 +44,14 @@ export function HomeFeed({ posts, total, counts, totalAll, activeCat, page, tota
             <Link
               key={c.id}
               className={`chip ${activeCat === c.id ? 'active' : ''}`}
-              href={pageHref('/', { categoria: c.id }, 1)}
+              href={pageHref('/', { category: c.slug }, 1)}
               aria-current={activeCat === c.id ? 'true' : undefined}
             >
               {c.name} <span className="chip__count">{counts[c.id] ?? 0}</span>
             </Link>
           ))}
           <div className="filterbar__right">
-            <Link className="chip plain" href={`/category/${activeCat === 'all' ? CATEGORIES[0].id : activeCat}`}>
+            <Link className="chip plain" href={`/category/${activeCategory?.slug ?? CATEGORIES[0].slug}`}>
               <IconArrowRight size={13} stroke={2} /> Ver categoría
             </Link>
           </div>
@@ -99,7 +100,7 @@ export function HomeFeed({ posts, total, counts, totalAll, activeCat, page, tota
       {totalPages > 1 && (
         <section className="section section--tight">
           <div className="container">
-            <Pagination basePath="/" params={{ categoria: catParam }} page={page} totalPages={totalPages} />
+            <Pagination basePath="/" params={{ category: catParam }} page={page} totalPages={totalPages} />
           </div>
         </section>
       )}

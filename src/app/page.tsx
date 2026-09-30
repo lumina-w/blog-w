@@ -7,7 +7,7 @@ import { HomeFeed } from '@/components/HomeFeed';
 import { IconArrowRight } from '@/components/icons';
 import { JsonLd } from '@/components/JsonLd';
 import { Newsletter } from '@/components/Newsletter';
-import { CATEGORIES, getCategory } from '@/lib/categories';
+import { CATEGORIES, getCategoryBySlug } from '@/lib/categories';
 import { fmtDateLong } from '@/lib/format';
 import { paginate, parsePage } from '@/lib/pagination';
 import {
@@ -19,11 +19,11 @@ import {
 } from '@/lib/posts';
 import { SITE, SITE_URL } from '@/lib/site';
 
-type SearchParams = Promise<{ page?: string; categoria?: string }>;
+type SearchParams = Promise<{ page?: string; category?: string }>;
 
 export default async function HomePage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  const activeCat = getCategory(params.categoria ?? '')?.id ?? 'all';
+  const activeCat = getCategoryBySlug(params.category ?? '')?.id ?? 'all';
 
   const [featured, counts, authors] = await Promise.all([
     getFeaturedPost(),
@@ -80,7 +80,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             </div>
             <div className="eyebrow-row" style={{ gap: '8px', flexWrap: 'wrap' }}>
               {CATEGORIES.map((c) => (
-                <Link key={c.id} className="tag tag--ghost" href={`/category/${c.id}`}>
+                <Link key={c.id} className="tag tag--ghost" href={`/category/${c.slug}`}>
                   {c.name}
                 </Link>
               ))}

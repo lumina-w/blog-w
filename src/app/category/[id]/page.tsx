@@ -3,23 +3,23 @@ import { notFound } from 'next/navigation';
 
 import { CategoryFeed } from '@/components/CategoryFeed';
 import { Newsletter } from '@/components/Newsletter';
-import { getCategory, parseCategorySort } from '@/lib/categories';
+import { getCategoryBySlug, parseCategorySort } from '@/lib/categories';
 import { paginate, parsePage } from '@/lib/pagination';
 import { getCategoryStats, getPublishedPosts, getPublishedPostsByLength } from '@/lib/posts';
 
 type Params = Promise<{ id: string }>;
-type SearchParams = Promise<{ page?: string; orden?: string }>;
+type SearchParams = Promise<{ page?: string; sort?: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const cat = getCategory((await params).id);
+  const cat = getCategoryBySlug((await params).id);
   return cat ? { title: cat.name, description: cat.blurb } : { title: 'Categoría no encontrada' };
 }
 
 export default async function CategoryPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
-  const cat = getCategory((await params).id);
+  const cat = getCategoryBySlug((await params).id);
   if (!cat) notFound();
   const query = await searchParams;
-  const sort = parseCategorySort(query.orden);
+  const sort = parseCategorySort(query.sort);
 
   const stats = await getCategoryStats(cat.id);
   const pageInfo = paginate(stats.posts, parsePage(query.page));
@@ -27,7 +27,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
   const { skip, take } = pageInfo;
 
   const posts =
-    sort === 'lectura'
+    sort === 'long-read'
       ? await getPublishedPostsByLength(cat.id, skip, take)
       : await getPublishedPosts(
           { category: cat.id },
@@ -35,7 +35,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
             skip,
             take,
             orderBy:
-              sort === 'populares' ? [{ likes: { _count: 'desc' } }, { publishedAt: 'desc' }] : { publishedAt: 'desc' },
+              sort === 'popular' ? [{ likes: { _count: 'desc' } }, { publishedAt: 'desc' }] : { publishedAt: 'desc' },
           },
         );
 
@@ -62,7 +62,7 @@ export default async function CategoryPage({ params, searchParams }: { params: P
 
       <CategoryFeed
         posts={posts}
-        basePath={`/category/${cat.id}`}
+        basePath={`/category/${cat.slug}`}
         sort={sort}
         page={pageInfo.page}
         totalPages={pageInfo.totalPages}

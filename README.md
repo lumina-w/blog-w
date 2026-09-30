@@ -168,6 +168,10 @@ Reglas de la subida:
   un SVG o un HTML con extensión de imagen se rechaza (415).
 - Máximo 4 MB para portadas e imágenes del cuerpo y 2 MB para fotos de perfil.
   Vercel corta las requests de más de 4,5 MB, por eso el tope.
+- JPG, PNG y WebP se corrigen según su orientación, se redimensionan sin
+  agrandarse y se guardan como WebP. Las portadas llegan hasta 1920 px, las
+  imágenes del cuerpo hasta 1600 px y los avatares hasta 512 px. Los GIF se
+  conservan para mantener sus animaciones.
 - 30 subidas por hora por cuenta. Los archivos quedan en
   `<idDelUsuario>/<cover|avatar|inline>/<uuid>.<ext>`; al eliminar una cuenta se
   borran todos.
@@ -262,10 +266,10 @@ El campo "Portada" del editor acepta una imagen subida (ver
 
 ## Legal
 
-`/privacidad` (política de privacidad, bajo la Ley 1581 de 2012 de Colombia) y
-`/terminos` (términos y condiciones). Se enlazan desde el footer, el registro y
-los botones de OAuth. El texto vive en `src/app/privacidad/page.tsx` y
-`src/app/terminos/page.tsx`; la fecha de "última actualización" está en
+`/privacy` (política de privacidad, bajo la Ley 1581 de 2012 de Colombia) y
+`/terms` (términos y condiciones). Se enlazan desde el footer, el registro y
+los botones de OAuth. El texto vive en `src/app/privacy/page.tsx` y
+`src/app/terms/page.tsx`; la fecha de "última actualización" está en
 `src/components/LegalPage.tsx` (`LEGAL_UPDATED`) y hay que cambiarla cuando el
 texto cambie.
 
@@ -273,8 +277,8 @@ texto cambie.
 
 El home y las categorías muestran 12 posts por página con links Anterior /
 Siguiente (`?page=N`, sin JavaScript). En el home el filtro por categoría es
-`?categoria=ia` y en las categorías el orden es `?orden=populares|lectura`
-(recientes por defecto); la paginación conserva ambos. El destacado encabeza
+`?category=ai` y en las categorías el orden es `?sort=popular|long-read`
+(`recent` por defecto); la paginación conserva ambos. El destacado encabeza
 solo la primera página. Una página fuera de rango responde 404. `GET
 /api/posts?page=N` usa la misma paginación y devuelve el total en la cabecera
 `X-Total-Count`.
@@ -317,7 +321,7 @@ src/
 │   ├── notifications/           # notificaciones
 │   ├── admin/, admin/users/     # aprobación, destacado, newsletter, invitaciones, usuarios
 │   ├── auth/                    # signin, register, verify, forgot, reset, invite
-│   ├── privacidad/, terminos/   # páginas legales
+│   ├── privacy/, terms/         # páginas legales
 │   ├── feed.xml/                # feed RSS
 │   ├── sitemap.ts, robots.ts    # sitemap.xml y robots.txt dinámicos
 │   └── api/                     # API routes

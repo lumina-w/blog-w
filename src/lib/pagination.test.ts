@@ -41,12 +41,12 @@ describe('paginate', () => {
 describe('pageHref', () => {
   it('omite page en la primera página y los params vacíos', () => {
     expect(pageHref('/', {}, 1)).toBe('/');
-    expect(pageHref('/', { categoria: undefined }, 1)).toBe('/');
-    expect(pageHref('/category/ia', { orden: 'populares' }, 1)).toBe('/category/ia?orden=populares');
+    expect(pageHref('/', { category: undefined }, 1)).toBe('/');
+    expect(pageHref('/category/ai', { sort: 'popular' }, 1)).toBe('/category/ai?sort=popular');
   });
 
   it('agrega page desde la segunda', () => {
-    expect(pageHref('/', { categoria: 'ia' }, 2)).toBe('/?categoria=ia&page=2');
+    expect(pageHref('/', { category: 'ai' }, 2)).toBe('/?category=ai&page=2');
     expect(pageHref('/admin/users', {}, 3)).toBe('/admin/users?page=3');
   });
 });

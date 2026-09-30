@@ -69,7 +69,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               </p>
               <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', marginTop: '24px', flexWrap: 'wrap' }}>
                 {CATEGORIES.map((c) => (
-                  <Link key={c.id} className="tag tag--ghost" href={`/category/${c.id}`}>
+                  <Link key={c.id} className="tag tag--ghost" href={`/category/${c.slug}`}>
                     {c.name}
                   </Link>
                 ))}
