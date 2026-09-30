@@ -49,3 +49,24 @@ export async function removeUserUploads(userId: string): Promise<void> {
     console.error('[storage] no se pudieron borrar las imágenes del usuario', error);
   }
 }
+
+/**
+ * ¿Es `url` una foto de perfil que `userId` subió a nuestro bucket? Es lo único
+ * (además de quitar la foto o dejar la actual) que el perfil acepta como avatar:
+ * una URL cualquiera dejaría rastrear a quien abra el perfil o pintar contenido ajeno.
+ */
+export function isOwnAvatarUrl(url: string, userId: string, supabaseUrl = process.env.SUPABASE_URL): boolean {
+  if (!supabaseUrl) return false;
+  let parsed: URL;
+  let base: URL;
+  try {
+    parsed = new URL(url);
+    base = new URL(supabaseUrl);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:' || parsed.origin !== base.origin || parsed.search || parsed.hash) return false;
+  const prefix = `/storage/v1/object/public/${STORAGE_BUCKET}/${userId}/avatar/`;
+  if (!parsed.pathname.startsWith(prefix)) return false;
+  return /^[0-9a-f-]{36}\.(jpg|png|webp|gif)$/.test(parsed.pathname.slice(prefix.length));
+}
