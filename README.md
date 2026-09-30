@@ -100,7 +100,11 @@ Cuatro formas de entrar, todas sobre la misma cuenta si el correo coincide:
 (`User.sessionVersion`, claim `sv`). Cambiar la contraseña desde `/me` o
 restablecerla con el link del correo sube esa versión: todas las sesiones
 abiertas dejan de valer y la persona vuelve a iniciar sesión. Crear una
-contraseña por primera vez (cuentas que entran por OAuth) no cierra sesiones.
+contraseña por primera vez (cuentas que entran por OAuth) no cierra sesiones:
+esa acción exige un código alfanumérico que llega al correo de la cuenta (`setpw`
+en `VerificationToken`, hasheado y de 10 minutos). Al entrar con GitHub, su URL
+se copia a los links del perfil si estaba vacía; LinkedIn (OIDC) no entrega la
+URL del perfil, así que ese link se escribe a mano.
 
 **Cuentas suspendidas.** La admin las suspende desde `/admin/users`. Una cuenta
 suspendida no puede iniciar sesión (con contraseña ni con OAuth), sus sesiones

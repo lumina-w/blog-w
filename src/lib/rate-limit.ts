@@ -17,6 +17,7 @@ export const LIMITS = {
   forgotPassword: { perIp: [10, HOUR], perEmail: [3, HOUR] },
   login: { perIp: [30, 15 * MINUTE] },
   changePassword: { perUser: [10, HOUR] },
+  sendPasswordCode: { perUser: [3, HOUR] },
   newsletter: { perIp: [5, HOUR] },
   search: { perIp: [120, MINUTE] },
   comment: { perUser: [10, HOUR] },

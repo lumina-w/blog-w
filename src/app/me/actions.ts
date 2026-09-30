@@ -3,10 +3,13 @@
 import { revalidatePath } from 'next/cache';
 
 import type { FormState } from '@/app/auth/actions';
+import { sendPasswordCodeEmail } from '@/lib/brevo';
 import { db } from '@/lib/db';
 import { hashPassword, passwordError, verifyPassword } from '@/lib/password';
 import { checkRateLimits, LIMITS, rateLimitMessage, rulesFor } from '@/lib/rate-limit';
 import { getCurrentUser } from '@/lib/session';
+import { isOwnAvatarUrl } from '@/lib/storage';
+import { consumeCode, issueCode } from '@/lib/tokens';
 import { isValidUsername, normalizeUsername } from '@/lib/utils';
 
 function field(formData: FormData, name: string, max: number): string {
@@ -31,7 +34,7 @@ export async function updateProfileAction(_prev: FormState, formData: FormData):
   const username = normalizeUsername(field(formData, 'username', 40));
   const headline = field(formData, 'headline', 80);
   const bio = field(formData, 'bio', 600);
-  const avatarRaw = field(formData, 'avatar', 500);
+  const avatarRaw = field(formData, 'avatar', 600);
 
   if (!name) return { error: 'Escribe tu nombre.' };
   if (!isValidUsername(username)) {
@@ -40,8 +43,16 @@ export async function updateProfileAction(_prev: FormState, formData: FormData):
   const taken = await db.user.findUnique({ where: { username }, select: { id: true } });
   if (taken && taken.id !== user.id) return { error: 'Ese usuario ya está en uso.' };
 
-  const avatar = optionalUrl(avatarRaw);
-  if (avatar === undefined) return { error: 'La foto debe ser una URL http(s).' };
+  // La foto solo puede ser una imagen subida por esta cuenta, la que ya tenía
+  // (p. ej. la de Google o GitHub) o ninguna: nunca una URL arbitraria.
+  const { avatar: currentAvatar } = await db.user.findUniqueOrThrow({
+    where: { id: user.id },
+    select: { avatar: true },
+  });
+  const avatar = avatarRaw || null;
+  if (avatar && avatar !== currentAvatar && !isOwnAvatarUrl(avatar, user.id)) {
+    return { error: 'La foto debe ser una imagen que subas desde aquí.' };
+  }
 
   const links: Record<string, string> = {};
   for (const key of ['website', 'linkedin', 'github', 'x'] as const) {
@@ -58,6 +69,27 @@ export async function updateProfileAction(_prev: FormState, formData: FormData):
   return { ok: true, message: 'Perfil actualizado.' };
 }
 
+/** Manda al correo de la cuenta un código para crear la primera contraseña (cuentas que entran solo por OAuth). */
+export async function sendPasswordCodeAction(): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user) return { error: 'Tu sesión expiró. Vuelve a iniciar sesión.' };
+
+  const blocked = await checkRateLimits(rulesFor('sendPasswordCode', LIMITS.sendPasswordCode, { userId: user.id }));
+  if (blocked) return { error: rateLimitMessage(blocked) };
+
+  const record = await db.user.findUnique({ where: { id: user.id }, select: { passwordHash: true, email: true } });
+  if (!record) return { error: 'Tu sesión expiró. Vuelve a iniciar sesión.' };
+  if (record.passwordHash) return { error: 'Tu cuenta ya tiene contraseña. Usa el formulario de cambio.' };
+
+  try {
+    await sendPasswordCodeEmail(record.email, await issueCode('setpw', record.email));
+  } catch (error) {
+    console.error('[me] no se pudo enviar el código', error);
+    return { error: 'No pudimos enviar el correo. Intenta de nuevo en unos minutos.' };
+  }
+  return { ok: true, message: `Te enviamos un código a ${record.email}. Vence en 10 minutos.` };
+}
+
 export async function changePasswordAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await getCurrentUser();
   if (!user) return { error: 'Tu sesión expiró. Vuelve a iniciar sesión.' };
@@ -66,16 +98,25 @@ export async function changePasswordAction(_prev: FormState, formData: FormData)
   if (blocked) return { error: rateLimitMessage(blocked) };
 
   const current = String(formData.get('current') ?? '');
+  const code = String(formData.get('code') ?? '');
   const next = String(formData.get('password') ?? '');
-  const record = await db.user.findUnique({ where: { id: user.id }, select: { passwordHash: true } });
+  const record = await db.user.findUnique({ where: { id: user.id }, select: { passwordHash: true, email: true } });
+  if (!record) return { error: 'Tu sesión expiró. Vuelve a iniciar sesión.' };
 
-  if (record?.passwordHash && !(await verifyPassword(current, record.passwordHash))) {
-    return { error: 'La contraseña actual no es correcta.' };
-  }
+  // Con contraseña se pide la actual; sin ella (Google, GitHub, LinkedIn), el
+  // código que llegó al correo de la cuenta. Se valida antes de gastar el código.
   const pwError = passwordError(next);
-  if (pwError) return { error: pwError };
+  if (record.passwordHash) {
+    if (!(await verifyPassword(current, record.passwordHash))) return { error: 'La contraseña actual no es correcta.' };
+    if (pwError) return { error: pwError };
+  } else {
+    if (pwError) return { error: pwError };
+    if (!(await consumeCode('setpw', record.email, code))) {
+      return { error: 'El código no es válido o ya venció. Pide uno nuevo.' };
+    }
+  }
 
-  const changed = Boolean(record?.passwordHash);
+  const changed = Boolean(record.passwordHash);
   await db.user.update({
     where: { id: user.id },
     data: {
@@ -85,6 +126,7 @@ export async function changePasswordAction(_prev: FormState, formData: FormData)
       ...(changed ? { sessionVersion: { increment: 1 } } : {}),
     },
   });
+  if (!changed) revalidatePath('/me');
   return changed
     ? { ok: true, message: 'Contraseña actualizada. Cerramos tus sesiones abiertas.', signOut: true }
     : { ok: true, message: 'Contraseña creada. Ya puedes entrar con tu correo.' };
