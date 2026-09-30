@@ -7,6 +7,7 @@ import { Byline } from '@/components/Byline';
 import { CoverArt } from '@/components/CoverArt';
 import { IconBookmark, IconBookmarkFill } from '@/components/icons';
 import { useViewer } from '@/components/ViewerProvider';
+import { getCategory } from '@/lib/categories';
 import type { PostSummary } from '@/lib/posts';
 
 export function PostCard({ post, size = 'default' }: { post: PostSummary; size?: 'default' | 'lg' }) {
@@ -14,6 +15,7 @@ export function PostCard({ post, size = 'default' }: { post: PostSummary; size?:
   const { bookmarks, toggleBookmark } = useViewer();
   const isBookmarked = bookmarks.has(post.id);
   const href = `/posts/${post.slug}`;
+  const categoryHref = `/category/${getCategory(post.category)?.slug ?? 'ai'}`;
 
   return (
     <article className={`post-card ${size === 'lg' ? 'post-card--lg' : ''}`} onClick={() => router.push(href)}>
@@ -23,7 +25,7 @@ export function PostCard({ post, size = 'default' }: { post: PostSummary; size?:
       <div className="post-card__body">
         <Link
           className="post-card__cat plain"
-          href={`/category/${post.category}`}
+          href={categoryHref}
           onClick={(e) => e.stopPropagation()}
         >
           {post.categoryName}

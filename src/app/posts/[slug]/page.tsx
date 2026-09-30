@@ -17,6 +17,7 @@ import { JsonLd } from '@/components/JsonLd';
 import { MarkdownBody } from '@/components/MarkdownBody';
 import { Newsletter } from '@/components/Newsletter';
 import { db, publicAuthorSelect } from '@/lib/db';
+import { getCategory } from '@/lib/categories';
 import { fmtDateLong, initials } from '@/lib/format';
 import { extractToc } from '@/lib/markdown';
 import { getPublishedPosts, summaryInclude, toSummary } from '@/lib/posts';
@@ -165,15 +166,14 @@ export default async function PostPage({ params }: { params: Params }) {
               {viewer?.id === post.authorId && <Link href={`/write/${post.id}`}>Editar</Link>}
             </div>
           )}
-          <Link className="article__back" href="/">
-            <IconArrowLeft size={13} stroke={2} /> Volver al blog
-          </Link>
-          <div className="article__cat-row">
-            <Link className="tag" href={`/category/${post.category}`}>
+          <div className="article__context">
+            <Link className="article__back" href="/">
+              <IconArrowLeft size={13} stroke={2} /> Volver al blog
+            </Link>
+            <Link className="tag" href={`/category/${getCategory(post.category)?.slug ?? 'ai'}`}>
               {summary.categoryName}
             </Link>
             <span className="meta">{fmtDateLong(summary.date)}</span>
-            <span className="meta">·</span>
             <span className="meta">
               <IconClock size={12} stroke={2} style={{ marginRight: '4px', verticalAlign: 'middle' }} />{' '}
               {summary.readMinutes} min de lectura
