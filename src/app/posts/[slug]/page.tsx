@@ -17,6 +17,7 @@ import { JsonLd } from '@/components/JsonLd';
 import { MarkdownBody } from '@/components/MarkdownBody';
 import { Newsletter } from '@/components/Newsletter';
 import { db, publicAuthorSelect } from '@/lib/db';
+import { getCategory } from '@/lib/categories';
 import { fmtDateLong, initials } from '@/lib/format';
 import { extractToc } from '@/lib/markdown';
 import { getPublishedPosts, summaryInclude, toSummary } from '@/lib/posts';
@@ -169,7 +170,7 @@ export default async function PostPage({ params }: { params: Params }) {
             <Link className="article__back" href="/">
               <IconArrowLeft size={13} stroke={2} /> Volver al blog
             </Link>
-            <Link className="tag" href={`/category/${post.category}`}>
+            <Link className="tag" href={`/category/${getCategory(post.category)?.slug ?? 'ai'}`}>
               {summary.categoryName}
             </Link>
             <span className="meta">{fmtDateLong(summary.date)}</span>

@@ -161,7 +161,7 @@ export const authOptions: NextAuthOptions = {
   pages: {
     signIn: '/auth/signin',
     error: '/auth/signin',
-    newUser: '/me?bienvenida=1',
+    newUser: '/me?welcome=1',
   },
   providers: [
     CredentialsProvider({

@@ -20,7 +20,7 @@
 - ✅ User management in `/admin/users`: search, suspend / reactivate, delete account with all its content
 - ✅ Newsletter send flow: a published post goes to the Brevo list from `/admin` (test send, confirmation, resend guard)
 - ✅ Pagination on the home and categories (12 per page, filter and sort live in the URL)
-- ✅ Privacy policy (`/privacidad`) and terms (`/terminos`)
+- ✅ Privacy policy (`/privacy`) and terms (`/terms`)
 - ✅ Changing or resetting a password ends every other open session
 
 **Target:** 50–100 early users, weekly posts.

@@ -21,7 +21,7 @@ export default function TermsPage() {
     >
       <p>
         Estos términos regulan el uso del blog de {SITE.brand} (blog.luminaw.co). Al crear una cuenta o usar el blog
-        aceptas estas reglas y la <Link href="/privacidad">Política de privacidad</Link>.
+        aceptas estas reglas y la <Link href="/privacy">Política de privacidad</Link>.
       </p>
 
       <h2 id="cuentas">Tu cuenta</h2>
