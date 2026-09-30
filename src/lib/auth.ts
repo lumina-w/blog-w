@@ -8,6 +8,7 @@ import LinkedInProvider from 'next-auth/providers/linkedin';
 import type { OAuthConfig } from 'next-auth/providers/oauth';
 
 import { db } from '@/lib/db';
+import { githubProfileUrl, withLinkIfEmpty } from '@/lib/oauth-profile';
 import { verifyPassword } from '@/lib/password';
 import { checkRateLimits, clientIp, LIMITS, rulesFor } from '@/lib/rate-limit';
 import { normalizeEmail, normalizeUsername } from '@/lib/utils';
@@ -264,8 +265,15 @@ export const authOptions: NextAuthOptions = {
         });
       }
     },
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
       if (account?.type !== 'oauth' || !user.email) return;
+      // GitHub sí entrega el usuario; LinkedIn (OIDC) no entrega la URL del perfil.
+      const github = account.provider === 'github' ? githubProfileUrl(profile) : null;
+      if (github) {
+        const current = await db.user.findUnique({ where: { id: user.id }, select: { links: true } });
+        const links = withLinkIfEmpty(current?.links, 'github', github);
+        if (links) await db.user.update({ where: { id: user.id }, data: { links } });
+      }
       // Una invitación pendiente se da por usada al entrar con OAuth.
       await db.invitation.updateMany({
         where: { email: normalizeEmail(user.email), used: false },

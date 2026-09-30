@@ -28,7 +28,7 @@ async function send(to: string, subject: string, htmlContent: string, sender: Se
     // Sin API key (desarrollo local) no se envía nada: el link queda en la
     // consola del server para poder probar los flujos.
     if (process.env.NODE_ENV !== 'production') {
-      console.info(`[brevo:dev] Para ${to} · ${subject}\n${htmlContent.match(/href="([^"]+)"/)?.[1] ?? ''}`);
+      console.info(`[brevo:dev] Para ${to} · ${subject}\n${htmlContent.match(/href="([^"]+)"/)?.[1] ?? htmlContent.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}`);
       return;
     }
     throw new Error('BREVO_API_KEY no está configurada');
@@ -72,6 +72,19 @@ export async function sendPasswordResetEmail(to: string, token: string) {
       'Restablece tu contraseña',
       '<p>Alguien pidió restablecer la contraseña de tu cuenta. Si fuiste tú, usa el botón. El link vence en 1 hora. Si no fuiste tú, ignora este correo: tu contraseña no cambia.</p>',
       { href, label: 'Elegir nueva contraseña' },
+    ),
+  );
+}
+
+export async function sendPasswordCodeEmail(to: string, code: string) {
+  await send(
+    to,
+    'Tu código para crear contraseña · Blog W',
+    layout(
+      'Tu código de verificación',
+      `<p>Usa este código para crear la contraseña de tu cuenta. Vence en 10 minutos.</p>
+       <p style="font-family:ui-monospace,Menlo,monospace;font-size:28px;letter-spacing:0.18em;font-weight:700;background:#f2f4f8;padding:14px 18px;display:inline-block;margin:8px 0">${escapeHtml(code)}</p>
+       <p>Si no lo pediste tú, ignora este correo: tu cuenta sigue igual.</p>`,
     ),
   );
 }
