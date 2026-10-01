@@ -1,13 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { apiUser, jsonError } from '@/lib/api';
+import { apiUser, jsonError, rateLimitedResponse, rejectCrossOrigin } from '@/lib/api';
 import { getT } from '@/i18n/server';
 import { db } from '@/lib/db';
+import { LIMITS, rulesFor } from '@/lib/rate-limit';
 
 /** Borra un comentario (y sus respuestas, por cascada). Autor o admin. */
-export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const crossOrigin = await rejectCrossOrigin(request);
+  if (crossOrigin) return crossOrigin;
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
+  const limited = await rateLimitedResponse(rulesFor('remove', LIMITS.remove, { userId: user.id }));
+  if (limited) return limited;
 
   const { t } = await getT();
   const { id } = await params;

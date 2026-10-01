@@ -1,5 +1,7 @@
 import type { NextConfig } from 'next';
 
+import { LOCKED_CSP, STATIC_SECURITY_HEADERS } from './src/lib/security-headers';
+
 const supabaseHost = process.env.SUPABASE_URL
   ? new URL(process.env.SUPABASE_URL).hostname
   : undefined;
@@ -15,6 +17,23 @@ const LEGACY_POSTS: Record<string, string> = {
 };
 
 const nextConfig: NextConfig = {
+  // Next no suma `X-Powered-By` y el middleware pone la CSP de las páginas
+  // (con nonce); aquí van las cabeceras fijas para todo y la CSP cerrada de lo
+  // que no es una página.
+  poweredByHeader: false,
+  async headers() {
+    return [
+      { source: '/:path*', headers: STATIC_SECURITY_HEADERS },
+      {
+        source: '/api/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: LOCKED_CSP },
+          // Respuestas por sesión: ni el navegador ni un proxy las guardan.
+          { key: 'Cache-Control', value: 'private, no-store' },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return Object.entries(LEGACY_POSTS).flatMap(([oldSlug, slug]) => [
       { source: `/${oldSlug}`, destination: `/articulos/${slug}`, permanent: true },

@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { getT } from '@/i18n/server';
-import { rateLimitedResponse } from '@/lib/api';
+import { rateLimitedResponse, rejectCrossOrigin } from '@/lib/api';
 import { subscribeToNewsletter } from '@/lib/brevo';
 import { clientIp, LIMITS, rulesFor } from '@/lib/rate-limit';
 import { isValidEmail, normalizeEmail } from '@/lib/utils';
 
 export async function POST(request: NextRequest) {
+  const crossOrigin = await rejectCrossOrigin(request);
+  if (crossOrigin) return crossOrigin;
   const limited = await rateLimitedResponse(rulesFor('newsletter', LIMITS.newsletter, { ip: clientIp(request.headers) }));
   if (limited) return limited;
 

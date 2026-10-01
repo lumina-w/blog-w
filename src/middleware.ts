@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { isLocale, LOCALE_COOKIE, LOCALE_HEADER, PATH_HEADER, pickLocale } from '@/i18n/config';
 import { autoRedirectLocale } from '@/i18n/detect';
 import { parsePublicPath, toPublicPath } from '@/i18n/paths';
+import { buildCsp, generateNonce } from '@/lib/security-headers';
 
 // Páginas del blog (no `/api`, `/_next` ni archivos con extensión; `feed.xml` sí).
 export const config = { matcher: ['/((?!api|_next|brand|images|videos|icons|.*\\..*).*)', '/feed.xml', '/en/feed.xml'] };
@@ -50,13 +51,26 @@ export function middleware(request: NextRequest) {
     return response;
   }
 
+  // CSP con nonce por request. Next lee el nonce de la CSP del *request* para
+  // marcar sus propios scripts; la misma política sale en la respuesta. El
+  // feed XML no es una página, pero la política cerrada le sienta igual.
+  const nonce = generateNonce();
+  const csp = buildCsp({
+    nonce,
+    dev: process.env.NODE_ENV !== 'production',
+    preview: process.env.VERCEL_ENV === 'preview',
+  });
+
   const headers = new Headers(request.headers);
   headers.set(LOCALE_HEADER, parsed.locale);
   headers.set(PATH_HEADER, parsed.internal);
+  headers.set('x-nonce', nonce);
+  headers.set('Content-Security-Policy', csp);
 
   const url = request.nextUrl.clone();
   url.pathname = parsed.internal;
   const response = NextResponse.rewrite(url, { request: { headers } });
+  response.headers.set('Content-Security-Policy', csp);
   if (cookieLocale !== parsed.locale) {
     response.cookies.set(LOCALE_COOKIE, parsed.locale, { path: '/', maxAge: ONE_YEAR, sameSite: 'lax' });
   }

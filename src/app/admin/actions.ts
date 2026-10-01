@@ -163,8 +163,11 @@ export async function toggleFeatured(postId: string) {
  * el otro idioma) y espera el resultado para mostrárselo a la admin.
  */
 export async function retranslatePostAction(postId: string): Promise<FormState> {
-  await requireAdminAction();
+  const admin = await requireAdminAction();
   const { t } = await getT();
+  // Cada llamada gasta la API de Anthropic: tope por cuenta.
+  const blocked = await checkRateLimits(rulesFor('retranslate', LIMITS.retranslate, { userId: admin.id }));
+  if (blocked) return { error: await rateLimitText(blocked) };
   const post = await db.post.findUnique({
     where: { id: postId },
     select: { id: true, status: true, translationOfId: true },

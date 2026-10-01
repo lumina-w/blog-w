@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { getT } from '@/i18n/server';
-import { apiUser, jsonError, rateLimitedResponse, readJson } from '@/lib/api';
+import { apiUser, jsonError, rateLimitedResponse, readJson, rejectCrossOrigin } from '@/lib/api';
 import { db } from '@/lib/db';
 import { parseAction, parsePostInput } from '@/lib/post-input';
 import { updatePost } from '@/lib/post-write';
@@ -32,6 +32,8 @@ async function findEditable(id: string) {
  * que la admin apruebe los cambios.
  */
 export async function PATCH(request: NextRequest, { params }: Params) {
+  const crossOrigin = await rejectCrossOrigin(request);
+  if (crossOrigin) return crossOrigin;
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
   // Misma llave que la creación: crear y editar comparten el cupo.
@@ -60,9 +62,13 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   return NextResponse.json({ id: post.id, slug: post.slug, lang: post.lang, status: post.status });
 }
 
-export async function DELETE(_request: NextRequest, { params }: Params) {
+export async function DELETE(request: NextRequest, { params }: Params) {
+  const crossOrigin = await rejectCrossOrigin(request);
+  if (crossOrigin) return crossOrigin;
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
+  const limited = await rateLimitedResponse(rulesFor('remove', LIMITS.remove, { userId: user.id }));
+  if (limited) return limited;
 
   const { t } = await getT();
   const { id } = await params;
