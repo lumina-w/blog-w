@@ -120,10 +120,10 @@ configurarlo a mano salvo que cambie la integración del repo.
 
 **Migraciones y seed solo en producción.** `package.json` tiene un script
 `vercel-build` que Vercel usa automático en vez de `build`, sin configurar nada
-en el dashboard. Corre `prisma migrate deploy` contra `DIRECT_URL` y después
-`node prisma/seed.mjs` solo cuando `VERCEL_ENV` es `production` (el deploy de
-`main`), y luego `next build`, así que producción nunca queda con schema
-desactualizado. El seed migra los posts de `prisma/seed/posts` únicamente si la
+en el dashboard. Corre `prisma migrate deploy` contra `DIRECT_URL`, después
+`node prisma/seed.mjs` y `node prisma/import-posts.mjs` solo cuando
+`VERCEL_ENV` es `production` (el deploy de `main`), y luego `next build`, así
+que producción nunca queda con schema desactualizado. El seed migra los posts de `prisma/seed/posts` únicamente si la
 tabla `Post` está vacía, así que en la práctica corre una vez y no pisa
 ediciones. Los previews (PRs, `dev`, `stg`) solo compilan: una migración de un
 PR sin mergear no toca ninguna base, y el preview no necesita `DIRECT_URL` para
@@ -309,6 +309,12 @@ se genera automático desde el título (`slugify` en `src/lib/utils.ts`,
 normaliza acentos) y se congela una vez publicado. El read time se calcula on
 the fly desde el body (`calculateReadTime`, mínimo 3 min), no se persiste. Los
 encabezados `##` y `###` arman la tabla de contenidos (`extractToc`).
+
+Un post también puede vivir como archivo en `content/posts/<slug>.md` (frontmatter,
+imágenes y reglas en `docs/CONTENT.md`). `prisma/import-posts.mjs` lo sincroniza
+con la base en el deploy de `main`: crea o actualiza por slug, y el archivo
+manda sobre lo que se edite en el blog. `src/lib/post-file.test.ts` los valida
+en CI.
 
 Los tres posts que existían como Markdown en el sitio Astro (`welcome`,
 `terracore`, `forgotten-portal-pentesting-dockerlabs`) viven en
