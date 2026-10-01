@@ -1,21 +1,29 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 
-import { SearchBar } from '@/components/SearchBar';
 import { PostRow } from '@/components/PostRow';
+import { SearchBar } from '@/components/SearchBar';
+import Link from '@/i18n/client';
+import { pluralize } from '@/i18n/format';
+import { localizedMetadata } from '@/i18n/seo';
+import { getT } from '@/i18n/server';
 import { CATEGORIES } from '@/lib/categories';
 import { db } from '@/lib/db';
 import { summaryInclude, toSummary } from '@/lib/posts';
 import { searchWhere } from '@/lib/search';
 
-export const metadata: Metadata = { title: 'Búsqueda', robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t, locale } = await getT();
+  return { title: t.home.meta.searchTitle, robots: { index: false }, ...localizedMetadata(locale, '/search') };
+}
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { t, locale } = await getT();
+  const ts = t.home.search;
   const q = ((await searchParams).q ?? '').slice(0, 100);
   const ql = q.trim();
   const results = ql
     ? (
-        await db.post.findMany({ where: searchWhere(ql), orderBy: { publishedAt: 'desc' }, include: summaryInclude })
+        await db.post.findMany({ where: { ...searchWhere(ql), lang: locale }, orderBy: { publishedAt: 'desc' }, include: summaryInclude })
       ).map(toSummary)
     : [];
 
@@ -23,12 +31,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     <>
       <section className="section-hero">
         <div className="container">
-          <div className="section-hero__kicker">Búsqueda</div>
+          <div className="section-hero__kicker">{ts.kicker}</div>
           <h1 className="section-hero__h">
-            Encuentra lo que <em>buscas</em>.
+            {ts.heading} <em>{ts.headingEm}</em>.
           </h1>
           <p className="section-hero__sub">
-            Busca por título, contenido, tags o autor. Atajo:{' '}
+            {ts.sub}{' '}
             <kbd
               style={{
                 fontFamily: 'ui-monospace, monospace',
@@ -43,7 +51,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <div style={{ marginTop: '32px' }}>
             <SearchBar initialQuery={q} />
             <div className="search-page__count">
-              {ql ? `${results.length} resultados para "${q}"` : 'Escribe para buscar.'}
+              {ql ? pluralize(ts.count, results.length, { q }) : ts.hint}
             </div>
           </div>
         </div>
@@ -62,15 +70,15 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                   color: 'var(--text-primary)',
                 }}
               >
-                Sin resultados.
+                {ts.noResults}
               </div>
               <p style={{ marginTop: '12px', color: 'var(--text-muted)' }}>
-                Prueba con palabras más cortas o ve a una categoría.
+                {ts.noResultsHint}
               </p>
               <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', marginTop: '24px', flexWrap: 'wrap' }}>
                 {CATEGORIES.map((c) => (
                   <Link key={c.id} className="tag tag--ghost" href={`/category/${c.slug}`}>
-                    {c.name}
+                    {t.categories[c.id].name}
                   </Link>
                 ))}
               </div>

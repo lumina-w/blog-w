@@ -4,9 +4,11 @@ import { useState } from 'react';
 
 import { IconUserCheck, IconUserPlus } from '@/components/icons';
 import { useViewer } from '@/components/ViewerProvider';
+import { useT } from '@/i18n/client';
 
 export function FollowButton({ userId, initialFollowing }: { userId: string; initialFollowing: boolean }) {
   const viewer = useViewer();
+  const t = useT().post.follow;
   const [following, setFollowing] = useState(initialFollowing);
   const [pending, setPending] = useState(false);
 
@@ -22,7 +24,7 @@ export function FollowButton({ userId, initialFollowing }: { userId: string; ini
 
   return (
     <button className={`icon-btn ${following ? 'active' : ''}`} onClick={toggle} disabled={pending} aria-pressed={following}>
-      {following ? <IconUserCheck size={14} /> : <IconUserPlus size={14} />} {following ? 'Siguiendo' : 'Seguir'}
+      {following ? <IconUserCheck size={14} /> : <IconUserPlus size={14} />} {following ? t.following : t.follow}
     </button>
   );
 }

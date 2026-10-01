@@ -1,6 +1,23 @@
+import { fmt } from '@/i18n/format';
+
+/**
+ * `reason` es un código (`blocked_term:<término>` o `too_many_links`), no un texto:
+ * la admin lo ve en su idioma con `describeModerationReason`. Los motivos
+ * guardados antes de los idiomas son texto en español y se muestran tal cual.
+ */
 export type ModerationResult = { status: 'published' | 'pending'; reason: string | null };
 
-const DEFAULT_BLOCKED_TERMS = 'spam,scam';
+export function describeModerationReason(
+  reason: string,
+  texts: { reasonBlockedTerm: string; reasonTooManyLinks: string },
+): string {
+  if (reason === 'too_many_links') return texts.reasonTooManyLinks;
+  if (reason.startsWith('blocked_term:')) return fmt(texts.reasonBlockedTerm, { term: reason.slice('blocked_term:'.length) });
+  return reason;
+}
+
+// Los términos aplican a comentarios en cualquier idioma: la lista por defecto trae los dos.
+const DEFAULT_BLOCKED_TERMS = 'spam,scam,estafa';
 const DEFAULT_MAX_LINKS = 2;
 
 function blockedTerms(): string[] {
@@ -26,13 +43,13 @@ function escapeRegExp(value: string): string {
 export function moderateComment(body: string): ModerationResult {
   for (const term of blockedTerms()) {
     const wholeWord = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(term)}(?![\\p{L}\\p{N}])`, 'iu');
-    if (wholeWord.test(body)) return { status: 'pending', reason: `Término bloqueado: ${term}` };
+    if (wholeWord.test(body)) return { status: 'pending', reason: `blocked_term:${term}` };
   }
 
   const linkCount = (body.match(/https?:\/\//gi) ?? []).length;
   const configured = Number(process.env.MODERATION_MAX_LINKS);
   const maxLinks = Number.isFinite(configured) && process.env.MODERATION_MAX_LINKS ? configured : DEFAULT_MAX_LINKS;
-  if (linkCount > maxLinks) return { status: 'pending', reason: 'Demasiados enlaces' };
+  if (linkCount > maxLinks) return { status: 'pending', reason: 'too_many_links' };
 
   return { status: 'published', reason: null };
 }

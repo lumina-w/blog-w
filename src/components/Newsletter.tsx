@@ -3,10 +3,14 @@
 import { useState } from 'react';
 
 import { IconArrowRight } from '@/components/icons';
+import { useLocale, useT } from '@/i18n/client';
+import { trackEvent } from '@/lib/analytics';
 
 type Status = 'idle' | 'sending' | 'sent' | 'error';
 
 export function Newsletter() {
+  const tn = useT().nav.newsletter;
+  const locale = useLocale();
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [message, setMessage] = useState('');
@@ -21,12 +25,13 @@ export function Newsletter() {
       body: JSON.stringify({ email }),
     }).catch(() => null);
     if (res?.ok) {
+      trackEvent('newsletter_signup', { content_language: locale });
       setStatus('sent');
       return;
     }
     const data = (await res?.json().catch(() => null)) as { error?: string } | null;
     setStatus('error');
-    setMessage(data?.error ?? 'No pudimos suscribirte. Intenta de nuevo.');
+    setMessage(data?.error ?? tn.error);
   }
 
   return (
@@ -35,33 +40,30 @@ export function Newsletter() {
         <div className="newsletter__grid">
           <div>
             <div className="eyebrow" style={{ color: 'var(--brand-light)', marginBottom: '16px' }}>
-              Newsletter
+              {tn.eyebrow}
             </div>
-            <h2>Lo que construimos. Lo que rompemos. En tu inbox.</h2>
-            <p>
-              Posts nuevos, post-mortems y decisiones técnicas de Lúmina W. Sin marketing, sin &quot;5 tips para 10x
-              developers&quot;. Solo lo que hicimos.
-            </p>
+            <h2>{tn.title}</h2>
+            <p>{tn.body}</p>
           </div>
           <div>
             <form className="newsletter__form" onSubmit={onSubmit}>
               <label htmlFor="newsletter-email" className="sr-only">
-                Correo
+                {tn.emailLabel}
               </label>
               <input
                 id="newsletter-email"
                 type="email"
-                placeholder="tu@empresa.com"
+                placeholder={tn.placeholder}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
               <button type="submit" disabled={status === 'sending' || status === 'sent'}>
                 {status === 'sent' ? (
-                  'Suscrito ✓'
+                  tn.subscribed
                 ) : (
                   <>
-                    Suscribirme <IconArrowRight size={14} stroke={2} />
+                    {tn.subscribe} <IconArrowRight size={14} stroke={2} />
                   </>
                 )}
               </button>
@@ -71,9 +73,7 @@ export function Newsletter() {
                 {message}
               </p>
             )}
-            <p className="newsletter__terms">
-              Solo cuando hay post nuevo. Cancelas con un click. Nunca compartimos tu correo.
-            </p>
+            <p className="newsletter__terms">{tn.terms}</p>
           </div>
         </div>
       </div>

@@ -41,6 +41,8 @@ model User {
   // este número (cambio o restablecimiento de contraseña) invalida todos los
   // tokens emitidos antes.
   sessionVersion  Int       @default(0)
+  // Idioma de la cuenta ('es' o 'en'): correos y notificaciones salen en él.
+  locale          String    @default("es")
 
   // Campos del flujo de invitación anterior, sin uso: el token vive en
   // `Invitation`.
@@ -77,11 +79,15 @@ model Invitation {
 
 model Post {
   id                   String     @id @default(cuid())
-  slug                 String     @unique
+  slug                 String
   title                String
   description          String
   body                 String // Markdown
   cover                String? // URL de imagen; sin portada se usa el arte geométrico del diseño
+  // Banner de la versión en el otro idioma (si el banner lleva texto). Sin él, la traducción usa `cover`.
+  coverTranslated      String?
+  // La portada lleva texto: entonces es obligatorio el banner del otro idioma al enviar o publicar.
+  coverHasText         Boolean    @default(false)
   category             String // ver CATEGORIES en src/lib/categories.ts
   tags                 String[]   @default([])
   // draft: solo lo ve el autor. pending: esperando aprobación del admin.
@@ -94,6 +100,13 @@ model Post {
   // Envío del post a la lista de Brevo desde /admin: cuándo y qué campaña.
   newsletterSentAt     DateTime?
   newsletterCampaignId Int?
+  // Idioma del contenido ('es' o 'en'). El slug es único por idioma.
+  lang                 String     @default("es")
+  // Una versión traducida apunta al post original. Likes, guardados y
+  // comentarios viven siempre en el original (ver src/lib/translations.ts).
+  translationOfId      String?
+  translationOf        Post?      @relation("translations", fields: [translationOfId], references: [id], onDelete: Cascade)
+  translations         Post[]     @relation("translations")
   author               User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
   authorId             String
   comments             Comment[]
@@ -103,9 +116,12 @@ model Post {
   publishedAt          DateTime?
   updatedAt            DateTime   @updatedAt
 
+  @@unique([lang, slug])
+  @@unique([translationOfId, lang])
   @@index([authorId])
   @@index([status])
   @@index([publishedAt])
+  @@index([translationOfId])
 }
 
 model Comment {

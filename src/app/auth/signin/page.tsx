@@ -1,36 +1,45 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { AuthShell } from '@/components/auth/AuthShell';
 import { OAuthButtons } from '@/components/auth/OAuthButtons';
 import { SignInForm } from '@/components/auth/SignInForm';
+import Link from '@/i18n/client';
+import { localizeHref } from '@/i18n/paths';
+import { localizedMetadata } from '@/i18n/seo';
+import { getT } from '@/i18n/server';
 import { enabledOAuthProviders } from '@/lib/auth';
 import { getCurrentUser } from '@/lib/session';
 import { safeCallbackUrl } from '@/lib/utils';
 
-export const metadata: Metadata = { title: 'Iniciar sesión', robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t, locale } = await getT();
+  return { title: t.auth.meta.signin.title, description: t.auth.meta.signin.description, robots: { index: false }, ...localizedMetadata(locale, '/auth/signin') };
+}
 
 type SearchParams = Promise<{ callbackUrl?: string; error?: string; email?: string; reset?: string; changed?: string }>;
 
 export default async function SignInPage({ searchParams }: { searchParams: SearchParams }) {
+  const { t, locale } = await getT();
+  const a = t.auth;
   const params = await searchParams;
   const callbackUrl = safeCallbackUrl(params.callbackUrl);
-  if (await getCurrentUser()) redirect(callbackUrl);
+  if (await getCurrentUser()) redirect(localizeHref(callbackUrl, locale));
 
   return (
     <AuthShell
-      kicker="Cuenta"
+      kicker={a.kicker}
       title={
         <>
-          Inicia <em>sesión</em>.
+          {a.signin.titleBefore} <em>{a.signin.titleEm}</em>
+          {a.signin.titleAfter}
         </>
       }
-      sub="Para dar like, guardar, comentar y publicar posts."
+      sub={a.signin.sub}
       foot={
         <>
-          ¿No tienes cuenta?{' '}
-          <Link href={`/auth/register?callbackUrl=${encodeURIComponent(callbackUrl)}`}>Crear cuenta</Link>
+          {a.signin.noAccount}{' '}
+          <Link href={`/auth/register?callbackUrl=${encodeURIComponent(callbackUrl)}`}>{a.signin.createAccount}</Link>
         </>
       }
     >
@@ -40,9 +49,9 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
         initialError={params.error}
         initialMessage={
           params.changed
-            ? 'Contraseña actualizada. Cerramos tus sesiones abiertas: inicia sesión de nuevo.'
+            ? a.signin.passwordUpdatedSignedOut
             : params.reset
-              ? 'Contraseña actualizada. Ya puedes iniciar sesión.'
+              ? a.signin.passwordUpdated
               : undefined
         }
       />

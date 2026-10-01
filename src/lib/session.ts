@@ -1,7 +1,7 @@
 import { getServerSession } from 'next-auth';
-import { redirect } from 'next/navigation';
-
 import { authOptions, isAdminEmail } from '@/lib/auth';
+import { getLocale, redirectTo } from '@/i18n/server';
+import { toPublicPath } from '@/i18n/paths';
 import { db } from '@/lib/db';
 
 export type CurrentUser = {
@@ -47,13 +47,17 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 
 export async function requireUser(callbackUrl: string): Promise<CurrentUser> {
   const user = await getCurrentUser();
-  if (!user) redirect(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+  if (!user) {
+    // El callback va ya en la ruta pública del idioma, así vuelve directo sin otra redirección.
+    const target = toPublicPath(callbackUrl, await getLocale());
+    return redirectTo(`/auth/signin?callbackUrl=${encodeURIComponent(target)}`);
+  }
   return user;
 }
 
 export async function requireAdmin(): Promise<CurrentUser> {
   const user = await requireUser('/admin');
-  if (!user.isAdmin) redirect('/');
+  if (!user.isAdmin) return redirectTo('/');
   return user;
 }
 

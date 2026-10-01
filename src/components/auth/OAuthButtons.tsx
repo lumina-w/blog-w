@@ -1,9 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { signIn } from 'next-auth/react';
 
 import { IconGithub, IconGoogle, IconLinkedin } from '@/components/icons';
+import Link, { useLocalizePath, useT } from '@/i18n/client';
 
 export type OAuthProvider = { id: string; name: string };
 
@@ -14,10 +14,12 @@ const ICONS: Record<string, typeof IconGoogle> = {
 };
 
 export function OAuthButtons({ providers, callbackUrl }: { providers: OAuthProvider[]; callbackUrl: string }) {
+  const a = useT().auth;
+  const localize = useLocalizePath();
   if (providers.length === 0) return null;
   return (
     <>
-      <div className="divider">o continúa con</div>
+      <div className="divider">{a.oauthDivider}</div>
       <div className="oauth-list">
         {providers.map((p) => {
           const Icon = ICONS[p.id];
@@ -26,7 +28,7 @@ export function OAuthButtons({ providers, callbackUrl }: { providers: OAuthProvi
               key={p.id}
               type="button"
               className="btn-secondary oauth-btn"
-              onClick={() => signIn(p.id, { callbackUrl })}
+              onClick={() => signIn(p.id, { callbackUrl: localize(callbackUrl) })}
             >
               {Icon && <Icon size={16} />} {p.name}
             </button>
@@ -34,8 +36,8 @@ export function OAuthButtons({ providers, callbackUrl }: { providers: OAuthProvi
         })}
       </div>
       <span className="field__hint">
-        Al continuar aceptas los <Link href="/terms">Términos</Link> y la{' '}
-        <Link href="/privacy">Política de privacidad</Link>.
+        {a.accept.continuing} <Link href="/terms">{a.accept.terms}</Link> {a.accept.and}{' '}
+        <Link href="/privacy">{a.accept.privacy}</Link>.
       </span>
     </>
   );

@@ -1,7 +1,11 @@
 import { BrevoClient } from '@getbrevo/brevo';
 
+import { LOCALES, type Locale } from '@/i18n/config';
+import { fmt } from '@/i18n/format';
+import { messages } from '@/i18n/messages';
+import { absoluteUrl } from '@/i18n/server';
+import { newsletterListIdFor } from '@/lib/newsletter';
 import { defaultSender, newsletterSender, type Sender } from '@/lib/senders';
-import { SITE_URL } from '@/lib/site';
 import { escapeHtml } from '@/lib/utils';
 
 const apiKey = process.env.BREVO_API_KEY ?? '';
@@ -10,17 +14,23 @@ const brevo = new BrevoClient({ apiKey });
 const SENDER = defaultSender();
 const NEWSLETTER_SENDER = newsletterSender();
 
-function layout(title: string, body: string, cta?: { href: string; label: string }) {
+function layout(locale: Locale, title: string, body: string, cta?: { href: string; label: string }) {
+  const t = messages[locale].emails.layout;
   const button = cta
     ? `<p style="margin:28px 0"><a href="${escapeHtml(cta.href)}" style="background:#407bff;color:#fff;padding:12px 20px;text-decoration:none;border-radius:2px;font-weight:500">${escapeHtml(cta.label)}</a></p>
-       <p style="font-size:12px;color:#8a8e95">Si el botón no funciona, copia este link en tu navegador:<br>${escapeHtml(cta.href)}</p>`
+       <p style="font-size:12px;color:#8a8e95">${escapeHtml(t.fallback)}<br>${escapeHtml(cta.href)}</p>`
     : '';
   return `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;max-width:520px;margin:0 auto;color:#0f0f12">
-    <p style="font-weight:800;font-size:17px;letter-spacing:-0.02em">Lúmina W · <span style="color:#407bff">Blog</span></p>
+    <p style="font-weight:800;font-size:17px;letter-spacing:-0.02em">Lúmina W · <span style="color:#407bff">${escapeHtml(t.blog)}</span></p>
     <h1 style="font-size:22px;letter-spacing:-0.02em">${escapeHtml(title)}</h1>
     ${body}
     ${button}
   </div>`;
+}
+
+/** `<strong>` con texto de usuario ya escapado, para insertarlo en un texto del diccionario. */
+function strong(value: string): string {
+  return `<strong>${escapeHtml(value)}</strong>`;
 }
 
 async function send(to: string, subject: string, htmlContent: string, sender: Sender = SENDER) {
@@ -50,41 +60,29 @@ async function sendQuietly(to: string, subject: string, htmlContent: string) {
   }
 }
 
-export async function sendVerificationEmail(to: string, token: string) {
-  const href = `${SITE_URL}/auth/verify?token=${encodeURIComponent(token)}`;
-  await send(
-    to,
-    'Verifica tu correo · Blog W',
-    layout(
-      'Confirma tu correo',
-      '<p>Gracias por crear tu cuenta en el blog de Lúmina W. Confirma que este correo es tuyo para poder iniciar sesión. El link vence en 24 horas.</p>',
-      { href, label: 'Verificar correo' },
-    ),
-  );
+export async function sendVerificationEmail(to: string, token: string, locale: Locale) {
+  const t = messages[locale].emails.verify;
+  const href = absoluteUrl(`/auth/verify?token=${encodeURIComponent(token)}`, locale);
+  await send(to, t.subject, layout(locale, t.title, `<p>${escapeHtml(t.body)}</p>`, { href, label: t.cta }));
 }
 
-export async function sendPasswordResetEmail(to: string, token: string) {
-  const href = `${SITE_URL}/auth/reset?token=${encodeURIComponent(token)}`;
-  await send(
-    to,
-    'Restablece tu contraseña · Blog W',
-    layout(
-      'Restablece tu contraseña',
-      '<p>Alguien pidió restablecer la contraseña de tu cuenta. Si fuiste tú, usa el botón. El link vence en 1 hora. Si no fuiste tú, ignora este correo: tu contraseña no cambia.</p>',
-      { href, label: 'Elegir nueva contraseña' },
-    ),
-  );
+export async function sendPasswordResetEmail(to: string, token: string, locale: Locale) {
+  const t = messages[locale].emails.reset;
+  const href = absoluteUrl(`/auth/reset?token=${encodeURIComponent(token)}`, locale);
+  await send(to, t.subject, layout(locale, t.title, `<p>${escapeHtml(t.body)}</p>`, { href, label: t.cta }));
 }
 
-export async function sendPasswordCodeEmail(to: string, code: string) {
+export async function sendPasswordCodeEmail(to: string, code: string, locale: Locale) {
+  const t = messages[locale].emails.code;
   await send(
     to,
-    'Tu código para crear contraseña · Blog W',
+    t.subject,
     layout(
-      'Tu código de verificación',
-      `<p>Usa este código para crear la contraseña de tu cuenta. Vence en 10 minutos.</p>
+      locale,
+      t.title,
+      `<p>${escapeHtml(t.intro)}</p>
        <p style="font-family:ui-monospace,Menlo,monospace;font-size:28px;letter-spacing:0.18em;font-weight:700;background:#f2f4f8;padding:14px 18px;display:inline-block;margin:8px 0">${escapeHtml(code)}</p>
-       <p>Si no lo pediste tú, ignora este correo: tu cuenta sigue igual.</p>`,
+       <p>${escapeHtml(t.outro)}</p>`,
     ),
   );
 }
@@ -94,32 +92,37 @@ export async function sendReplyNotification(params: {
   replierName: string;
   postSlug: string;
   postTitle: string;
+  locale: Locale;
 }) {
-  const { to, replierName, postSlug, postTitle } = params;
+  const { to, replierName, postSlug, postTitle, locale } = params;
+  const t = messages[locale].emails.reply;
   await sendQuietly(
     to,
-    `${replierName} respondió en el blog`,
+    fmt(t.subject, { name: replierName }),
     layout(
-      'Tienes una respuesta nueva',
-      `<p><strong>${escapeHtml(replierName)}</strong> comentó en “${escapeHtml(postTitle)}”.</p>`,
-      { href: `${SITE_URL}/posts/${postSlug}#comentarios`, label: 'Ver comentario' },
+      locale,
+      t.title,
+      `<p>${fmt(escapeHtml(t.body), { name: strong(replierName), post: escapeHtml(postTitle) })}</p>`,
+      { href: `${absoluteUrl(`/posts/${postSlug}`, locale)}#comentarios`, label: t.cta },
     ),
   );
 }
 
-export async function sendFollowNotification(params: { to: string; followerName: string; followerUsername: string }) {
-  const { to, followerName, followerUsername } = params;
+export async function sendFollowNotification(params: {
+  to: string;
+  followerName: string;
+  followerUsername: string;
+  locale: Locale;
+}) {
+  const { to, followerName, followerUsername, locale } = params;
+  const t = messages[locale].emails.follow;
   await sendQuietly(
     to,
-    `${followerName} empezó a seguirte`,
-    layout(
-      'Tienes un seguidor nuevo',
-      `<p><strong>${escapeHtml(followerName)}</strong> empezó a seguirte en el blog.</p>`,
-      {
-        href: `${SITE_URL}/profile/${followerUsername}`,
-        label: 'Ver perfil',
-      },
-    ),
+    fmt(t.subject, { name: followerName }),
+    layout(locale, t.title, `<p>${fmt(escapeHtml(t.body), { name: strong(followerName) })}</p>`, {
+      href: absoluteUrl(`/profile/${followerUsername}`, locale),
+      label: t.cta,
+    }),
   );
 }
 
@@ -128,26 +131,26 @@ export async function sendFavoriteNotification(params: {
   fanName: string;
   postSlug: string;
   postTitle: string;
+  locale: Locale;
 }) {
-  const { to, fanName, postSlug, postTitle } = params;
+  const { to, fanName, postSlug, postTitle, locale } = params;
+  const t = messages[locale].emails.favorite;
   await sendQuietly(
     to,
-    `${fanName} guardó tu post`,
-    layout('Guardaron tu post', `<p><strong>${escapeHtml(fanName)}</strong> guardó “${escapeHtml(postTitle)}”.</p>`, {
-      href: `${SITE_URL}/posts/${postSlug}`,
-      label: 'Ver post',
-    }),
+    fmt(t.subject, { name: fanName }),
+    layout(
+      locale,
+      t.title,
+      `<p>${fmt(escapeHtml(t.body), { name: strong(fanName), post: escapeHtml(postTitle) })}</p>`,
+      { href: absoluteUrl(`/posts/${postSlug}`, locale), label: t.cta },
+    ),
   );
 }
 
-function newsletterListId(): number | null {
-  const listId = Number(process.env.BREVO_NEWSLETTER_LIST_ID);
-  return Number.isInteger(listId) && listId > 0 ? listId : null;
-}
-
-/** ¿Hay API key y lista para suscribir y enviar la newsletter? */
-export function newsletterConfigured(): boolean {
-  return Boolean(apiKey) && newsletterListId() !== null;
+/** ¿Hay API key y lista para suscribir y enviar la newsletter en ese idioma? Sin idioma: en alguno de los dos. */
+export function newsletterConfigured(locale?: Locale): boolean {
+  if (!apiKey) return false;
+  return locale ? newsletterListIdFor(locale) !== null : LOCALES.some((l) => newsletterListIdFor(l) !== null);
 }
 
 /**
@@ -155,12 +158,13 @@ export function newsletterConfigured(): boolean {
  * en Brevo). Sale con el remitente de la newsletter, así la prueba también
  * comprueba que ese remitente está aceptado.
  */
-export async function sendNewsletterTest(to: string, subject: string, html: string) {
-  await send(to, `[Prueba] ${subject}`, html, NEWSLETTER_SENDER);
+/** Prueba al correo de la admin: el prefijo del asunto va en el idioma de su cuenta (`locale`). */
+export async function sendNewsletterTest(to: string, subject: string, html: string, locale: Locale) {
+  await send(to, `${messages[locale].emails.newsletter.testPrefix} ${subject}`, html, NEWSLETTER_SENDER);
 }
 
 /**
- * Crea la campaña en Brevo para toda la lista y la envía ahora. Devuelve el
+ * Crea la campaña en Brevo para toda la lista del idioma y la envía ahora. Devuelve el
  * id de la campaña. Es irreversible: una vez enviada no se puede recuperar.
  */
 export async function sendNewsletterCampaign(params: {
@@ -168,8 +172,10 @@ export async function sendNewsletterCampaign(params: {
   subject: string;
   previewText: string;
   html: string;
+  /** Idioma del post: la campaña va a la lista de ese idioma. */
+  locale: Locale;
 }): Promise<number> {
-  const listId = newsletterListId();
+  const listId = newsletterListIdFor(params.locale);
   if (!apiKey || listId === null) throw new Error('La newsletter no está configurada');
   const { id } = await brevo.emailCampaigns.createEmailCampaign({
     name: params.name,
@@ -186,8 +192,8 @@ export async function sendNewsletterCampaign(params: {
 
 export type NewsletterResult = 'ok' | 'not_configured' | 'error';
 
-export async function subscribeToNewsletter(email: string): Promise<NewsletterResult> {
-  const listId = newsletterListId();
+export async function subscribeToNewsletter(email: string, locale: Locale): Promise<NewsletterResult> {
+  const listId = newsletterListIdFor(locale);
   if (!apiKey || listId === null) return 'not_configured';
   try {
     await brevo.contacts.createContact({ email, listIds: [listId], updateEnabled: true });

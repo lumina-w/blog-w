@@ -3,8 +3,10 @@
 import { forgotPasswordAction } from '@/app/auth/actions';
 import { FormNotice } from '@/components/auth/FormNotice';
 import { useFormAction } from '@/components/useFormAction';
+import { useT } from '@/i18n/client';
 
 export function ForgotForm() {
+  const a = useT().auth;
   const [state, onSubmit, pending] = useFormAction(forgotPasswordAction);
 
   if (state.ok) {
@@ -20,12 +22,12 @@ export function ForgotForm() {
       <FormNotice error={state.error} />
       <div className="field">
         <label className="field__label" htmlFor="email">
-          Correo
+          {a.fields.email}
         </label>
         <input id="email" name="email" type="email" className="input" autoComplete="email" required />
       </div>
       <button type="submit" className="btn-primary btn-block" disabled={pending}>
-        {pending ? 'Enviando…' : 'Enviar link'}
+        {pending ? a.forgot.submitting : a.forgot.submit}
       </button>
     </form>
   );

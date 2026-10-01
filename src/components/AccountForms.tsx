@@ -4,6 +4,8 @@ import { signOut } from 'next-auth/react';
 import { useEffect, useState } from 'react';
 
 import { changePasswordAction, sendPasswordCodeAction, updateProfileAction } from '@/app/me/actions';
+import { LOCALES, LOCALE_LABEL, type Locale } from '@/i18n/config';
+import { useLocalizePath, useT } from '@/i18n/client';
 import { Avatar } from '@/components/Avatar';
 import { FormNotice } from '@/components/auth/FormNotice';
 import { ImageUpload } from '@/components/ImageUpload';
@@ -16,9 +18,11 @@ type Profile = {
   bio: string | null;
   avatar: string | null;
   links: { website?: string; linkedin?: string; github?: string; x?: string };
+  locale: Locale;
 };
 
 export function ProfileForm({ profile }: { profile: Profile }) {
+  const t = useT().account.profile;
   const [state, onSubmit, pending] = useFormAction(updateProfileAction);
   const [avatar, setAvatar] = useState(profile.avatar ?? '');
   const [uploadError, setUploadError] = useState('');
@@ -32,22 +36,22 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       }}
     >
       <div className="panel__head" style={{ marginBottom: 0 }}>
-        <h2>Perfil</h2>
+        <h2>{t.title}</h2>
       </div>
       <FormNotice
         error={uploadError || state.error}
-        message={uploaded ? 'Imagen subida. Guarda el perfil para aplicarla.' : state.message}
+        message={uploaded ? t.uploaded : state.message}
       />
 
       <div className="field">
         <label className="field__label" htmlFor="name">
-          Nombre
+          {t.name}
         </label>
         <input id="name" name="name" className="input" defaultValue={profile.name} required maxLength={80} />
       </div>
       <div className="field">
         <label className="field__label" htmlFor="username">
-          Usuario
+          {t.username}
         </label>
         <input
           id="username"
@@ -60,7 +64,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       </div>
       <div className="field">
         <label className="field__label" htmlFor="headline">
-          Rol o línea corta
+          {t.headline}
         </label>
         <input
           id="headline"
@@ -68,17 +72,17 @@ export function ProfileForm({ profile }: { profile: Profile }) {
           className="input"
           defaultValue={profile.headline ?? ''}
           maxLength={80}
-          placeholder="Frontend · DX"
+          placeholder={t.headlinePlaceholder}
         />
       </div>
       <div className="field">
         <label className="field__label" htmlFor="bio">
-          Bio
+          {t.bio}
         </label>
         <textarea id="bio" name="bio" className="input" rows={4} defaultValue={profile.bio ?? ''} maxLength={600} />
       </div>
       <div className="field">
-        <span className="field__label">Foto de perfil</span>
+        <span className="field__label">{t.photo}</span>
         <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
           <Avatar
             name={profile.name}
@@ -89,7 +93,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <ImageUpload
               kind="avatar"
-              label={avatar ? 'Cambiar foto' : 'Subir foto'}
+              label={avatar ? t.changePhoto : t.uploadPhoto}
               onUploaded={(url) => {
                 setAvatar(url);
                 setUploaded(true);
@@ -109,32 +113,45 @@ export function ProfileForm({ profile }: { profile: Profile }) {
                   setUploaded(false);
                 }}
               >
-                Quitar foto
+                {t.removePhoto}
               </button>
             )}
           </div>
         </div>
         {/* Solo lo llena la subida: el server rechaza cualquier URL que no sea suya. */}
         <input type="hidden" name="avatar" value={avatar} />
-        <span className="field__hint">Solo imágenes JPG, PNG, WebP o GIF, hasta 2 MB. Recuerda guardar el perfil.</span>
+        <span className="field__hint">{t.photoHint}</span>
       </div>
       {(['website', 'linkedin', 'github', 'x'] as const).map((key) => (
         <div className="field" key={key}>
           <label className="field__label" htmlFor={key}>
-            {{ website: 'Sitio web', linkedin: 'LinkedIn', github: 'GitHub', x: 'X' }[key]}
+            {t[key]}
           </label>
           <input
             id={key}
             name={key}
             className="input"
             defaultValue={profile.links[key] ?? ''}
-            placeholder="https://…"
+            placeholder={t.linkPlaceholder}
           />
         </div>
       ))}
+      <div className="field">
+        <label className="field__label" htmlFor="locale">
+          {t.language}
+        </label>
+        <select id="locale" name="locale" className="input" defaultValue={profile.locale}>
+          {LOCALES.map((l) => (
+            <option key={l} value={l}>
+              {LOCALE_LABEL[l]}
+            </option>
+          ))}
+        </select>
+        <span className="field__hint">{t.languageHint}</span>
+      </div>
       <div className="form-actions">
         <button type="submit" className="btn-primary" disabled={pending}>
-          {pending ? 'Guardando…' : 'Guardar perfil'}
+          {pending ? t.saving : t.save}
         </button>
       </div>
     </form>
@@ -142,14 +159,16 @@ export function ProfileForm({ profile }: { profile: Profile }) {
 }
 
 export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
+  const t = useT().account.password;
+  const localize = useLocalizePath();
   const [state, onSubmit, pending] = useFormAction(changePasswordAction);
   const [codeState, onSendCode, sending] = useFormAction(sendPasswordCodeAction);
 
   // Cambiar la contraseña revoca todas las sesiones: se limpia la cookie y se
   // vuelve a iniciar sesión.
   useEffect(() => {
-    if (state.signOut) void signOut({ callbackUrl: '/auth/signin?changed=1' });
-  }, [state.signOut]);
+    if (state.signOut) void signOut({ callbackUrl: localize('/auth/signin?changed=1') });
+  }, [state.signOut, localize]);
 
   const codeSent = Boolean(codeState.ok);
   return (
@@ -157,16 +176,13 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
       {!hasPassword && (
         <form className="panel form-grid" onSubmit={onSendCode}>
           <div className="panel__head" style={{ marginBottom: 0 }}>
-            <h2>Crear contraseña</h2>
+            <h2>{t.createTitle}</h2>
           </div>
-          <p style={{ fontSize: '13.5px' }}>
-            Entras con Google, GitHub o LinkedIn. Para crear una contraseña y entrar también con tu correo, te
-            mandamos un código a tu correo registrado.
-          </p>
+          <p style={{ fontSize: '13.5px' }}>{t.createIntro}</p>
           <FormNotice error={codeState.error} message={codeState.message} />
           <div className="form-actions">
             <button type="submit" className="btn-secondary" disabled={sending}>
-              {sending ? 'Enviando…' : codeSent ? 'Enviar otro código' : 'Enviarme un código'}
+              {sending ? t.sending : codeSent ? t.sendAnother : t.sendCode}
             </button>
           </div>
         </form>
@@ -174,13 +190,13 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
       {(hasPassword || codeSent) && (
         <form className="panel form-grid" onSubmit={onSubmit}>
           <div className="panel__head" style={{ marginBottom: 0 }}>
-            <h2>{hasPassword ? 'Contraseña' : 'Ingresa el código'}</h2>
+            <h2>{hasPassword ? t.title : t.codeTitle}</h2>
           </div>
           <FormNotice error={state.error} message={state.message} />
           {hasPassword ? (
             <div className="field">
               <label className="field__label" htmlFor="current">
-                Contraseña actual
+                {t.current}
               </label>
               <input
                 id="current"
@@ -194,7 +210,7 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
           ) : (
             <div className="field">
               <label className="field__label" htmlFor="code">
-                Código del correo
+                {t.code}
               </label>
               <input
                 id="code"
@@ -206,12 +222,12 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
                 maxLength={12}
                 required
               />
-              <span className="field__hint">8 caracteres, letras y números.</span>
+              <span className="field__hint">{t.codeHint}</span>
             </div>
           )}
           <div className="field">
             <label className="field__label" htmlFor="new-password">
-              Nueva contraseña
+              {t.next}
             </label>
             <input
               id="new-password"
@@ -222,11 +238,11 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
               minLength={10}
               required
             />
-            <span className="field__hint">Mínimo 10 caracteres.</span>
+            <span className="field__hint">{t.nextHint}</span>
           </div>
           <div className="form-actions">
             <button type="submit" className="btn-secondary" disabled={pending}>
-              {pending ? 'Guardando…' : 'Guardar contraseña'}
+              {pending ? t.saving : t.save}
             </button>
           </div>
         </form>

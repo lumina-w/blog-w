@@ -1,17 +1,16 @@
 'use client';
 
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-
 import { Byline } from '@/components/Byline';
 import { CoverArt } from '@/components/CoverArt';
 import { IconBookmark, IconBookmarkFill } from '@/components/icons';
 import { useViewer } from '@/components/ViewerProvider';
+import Link, { useLocalizedRouter, useT } from '@/i18n/client';
 import { getCategory } from '@/lib/categories';
 import type { PostSummary } from '@/lib/posts';
 
 export function PostCard({ post, size = 'default' }: { post: PostSummary; size?: 'default' | 'lg' }) {
-  const router = useRouter();
+  const router = useLocalizedRouter();
+  const t = useT().home.card;
   const { bookmarks, toggleBookmark } = useViewer();
   const isBookmarked = bookmarks.has(post.id);
   const href = `/posts/${post.slug}`;
@@ -44,7 +43,7 @@ export function PostCard({ post, size = 'default' }: { post: PostSummary; size?:
               e.stopPropagation();
               toggleBookmark(post.id);
             }}
-            aria-label={isBookmarked ? 'Quitar de guardados' : 'Guardar'}
+            aria-label={isBookmarked ? t.unsave : t.save}
             aria-pressed={isBookmarked}
           >
             {isBookmarked ? <IconBookmarkFill size={16} /> : <IconBookmark size={16} />}
