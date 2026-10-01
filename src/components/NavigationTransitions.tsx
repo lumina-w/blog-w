@@ -49,7 +49,7 @@ export function NavigationTransitions() {
       }
 
       const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href]');
-      if (!link || link.target || link.hasAttribute('download')) return;
+      if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
 
       const href = link.getAttribute('href');
       if (!href || href.startsWith('#')) return;

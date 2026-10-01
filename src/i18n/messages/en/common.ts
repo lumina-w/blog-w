@@ -9,6 +9,7 @@ export const common: typeof es = {
     reject: 'Essential only',
   },
   dialog: {
+    title: 'Confirm this action',
     cancel: 'Cancel',
     confirm: 'Confirm',
   },
