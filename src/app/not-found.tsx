@@ -1,6 +1,13 @@
+import type { Metadata } from 'next';
+
 import { IconArrowLeft } from '@/components/icons';
 import Link from '@/i18n/client';
 import { getT } from '@/i18n/server';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t.common.notFound.title, robots: { index: false, follow: false } };
+}
 
 export default async function NotFound() {
   const { t } = await getT();

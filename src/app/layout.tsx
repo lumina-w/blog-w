@@ -1,20 +1,23 @@
 import { Analytics } from '@vercel/analytics/next';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 
 import { Footer } from '@/components/Footer';
 import { Nav } from '@/components/Nav';
 import { CookieConsent } from '@/components/CookieConsent';
+import { JsonLd } from '@/components/JsonLd';
 import { NavigationTransitions } from '@/components/NavigationTransitions';
 import { ViewerProvider } from '@/components/ViewerProvider';
 import { LocaleProvider } from '@/i18n/client';
 import { OG_LOCALE } from '@/i18n/config';
 import { clientMessages, messages } from '@/i18n/messages';
-import { absoluteUrl, getLocale } from '@/i18n/server';
+import { DEFAULT_OG_IMAGES } from '@/i18n/seo';
+import { absoluteUrl, getLocale, getT } from '@/i18n/server';
 import { db } from '@/lib/db';
 import { initials } from '@/lib/format';
 import { getPublishedAuthors, getViewerState } from '@/lib/posts';
+import { IN_LANGUAGE, organizationJsonLd, websiteJsonLd } from '@/lib/seo';
 import { getCurrentUser } from '@/lib/session';
-import { DEFAULT_OG_IMAGE, SITE, SITE_URL } from '@/lib/site';
+import { SITE, SITE_URL } from '@/lib/site';
 
 import '@/styles/globals.css';
 
@@ -37,18 +40,25 @@ export async function generateMetadata(): Promise<Metadata> {
     description,
     metadataBase: new URL(SITE_URL),
     icons: { icon: '/brand/logo.ico' },
-    alternates: { types: { 'application/rss+xml': absoluteUrl('/feed.xml', locale) } },
+    alternates: {
+      types: { 'application/rss+xml': [{ url: absoluteUrl('/feed.xml', locale), title: `${SITE.name} · ${SITE.brand} (RSS)` }] },
+    },
     openGraph: {
       siteName: `${SITE.name} · ${SITE.brand}`,
       locale: OG_LOCALE[locale],
       type: 'website',
-      images: [
-        { url: DEFAULT_OG_IMAGE, width: 1200, height: 675, alt: `${SITE.name} · ${SITE.brand}` },
-      ],
+      images: DEFAULT_OG_IMAGES,
     },
-    twitter: { card: 'summary_large_image' },
+    twitter: { card: 'summary_large_image', images: DEFAULT_OG_IMAGES.map((image) => image.url) },
   };
 }
+
+// Barra del navegador en móvil: el azul-negro del nav, que es lo que queda bajo ella.
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: '#1b1f28',
+};
 
 // Cabinet Grotesk + Switzer desde Fontshare, como indica el design system
 // (licencia ITF Free Font: uso web permitido vía su CDN).
@@ -56,7 +66,7 @@ const FONTS_URL =
   'https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@700,800&f[]=switzer@400,500,600&display=swap';
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const locale = await getLocale();
+  const { t, locale } = await getT();
   const user = await getCurrentUser();
   const [authors, viewer, unread] = await Promise.all([
     getPublishedAuthors(locale),
@@ -74,6 +84,30 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       {/* Valores por defecto del panel de tweaks del prototipo: feed
           editorial, acento estándar, covers geométricos. */}
       <body className="density-editorial accent-standard cover-image">
+        <a className="skip-link" href="#main-content">
+          {t.common.skipLink}
+        </a>
+        <JsonLd
+          data={organizationJsonLd({
+            siteUrl: SITE_URL,
+            mainSite: SITE.mainSite,
+            name: SITE.brand,
+            description: t.seo.siteDescription,
+            logoUrl: `${SITE_URL}/brand/logo.webp`,
+            email: SITE.email,
+          })}
+        />
+        <JsonLd
+          data={websiteJsonLd({
+            siteUrl: SITE_URL,
+            mainSite: SITE.mainSite,
+            name: `${SITE.name} · ${SITE.brand}`,
+            description: t.seo.siteDescription,
+            url: absoluteUrl('/', locale),
+            inLanguage: IN_LANGUAGE[locale],
+            searchTemplate: `${absoluteUrl('/search', locale)}?q={search_term_string}`,
+          })}
+        />
         <LocaleProvider locale={locale} messages={clientMessages(locale)}>
           <ViewerProvider
             userId={user?.id ?? null}
@@ -96,7 +130,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               }
               unread={unread}
             />
-            <main id="main-content" className="with-nav">
+            <main id="main-content" className="with-nav" tabIndex={-1}>
               {children}
             </main>
             <Footer authors={authors} />

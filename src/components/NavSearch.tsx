@@ -3,8 +3,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 
 import { IconCornerArrow, IconSearch } from '@/components/icons';
-import { useLocalizedRouter, useT } from '@/i18n/client';
-import { fmt } from '@/i18n/format';
+import Link, { useLocalizedRouter, useT } from '@/i18n/client';
+import { fmt, pluralize } from '@/i18n/format';
 
 type Result = { slug: string; title: string; categoryName: string };
 
@@ -31,6 +31,7 @@ export function NavSearch() {
   const router = useLocalizedRouter();
   const t = useT().nav;
   const ts = t.searchOverlay;
+  const tsPage = useT().home.search;
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
   const [q, setQ] = useState('');
@@ -142,6 +143,10 @@ export function NavSearch() {
         <kbd>Esc</kbd>
       </label>
 
+      <div className="sr-only" role="status" aria-live="polite">
+        {focus && ql && !loading ? pluralize(tsPage.count, results.length, { q: ql }) : ''}
+      </div>
+
       {focus && (
         // mouseDown no le quita el foco al campo: así el clic en un resultado llega a su destino.
         <div className="nav-search__results" onMouseDown={(e) => e.preventDefault()}>
@@ -151,11 +156,21 @@ export function NavSearch() {
             <Fragment>
               <div className="search-overlay__group-label">{ql ? ts.results : ts.suggested}</div>
               {results.map((p) => (
-                <div className="search-overlay__result" key={p.slug} onClick={() => go(p.slug)}>
+                <Link
+                  className="search-overlay__result plain"
+                  key={p.slug}
+                  href={`/posts/${p.slug}`}
+                  onClick={(e) => {
+                    // Clic normal: navegación del cliente y cierre; con Ctrl/Cmd el enlace abre en otra pestaña.
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                    e.preventDefault();
+                    go(p.slug);
+                  }}
+                >
                   <div className="search-overlay__result-cat">{p.categoryName}</div>
                   <div className="search-overlay__result-title">{highlight(p.title, ql)}</div>
                   <IconCornerArrow size={14} />
-                </div>
+                </Link>
               ))}
             </Fragment>
           )}

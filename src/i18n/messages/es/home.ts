@@ -32,6 +32,7 @@ export const home = {
     posts: { one: 'post', other: 'posts' },
     authors: { one: 'autor', other: 'autores' },
     minutes: { one: 'minuto en total', other: 'minutos en total' },
+    listHeading: 'Posts de esta categoría',
     sortLabel: 'Ordenar',
     sort: { recent: 'Recientes', popular: 'Más leídos', 'long-read': 'Lectura larga' },
     viewGrid: 'Vista grid',
@@ -51,6 +52,7 @@ export const home = {
     noResultsHint: 'Prueba con palabras más cortas o ve a una categoría.',
     placeholder: 'Escribe tu consulta…',
     aria: 'Buscar',
+    resultsHeading: 'Resultados',
   },
   card: {
     save: 'Guardar',

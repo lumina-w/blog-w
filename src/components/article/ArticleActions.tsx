@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import {
   IconBookmark,
@@ -17,6 +17,7 @@ import {
 } from '@/components/icons';
 import { copyLink, nativeShare } from '@/components/article/share';
 import { useToast } from '@/components/article/Toast';
+import { useMenu } from '@/components/useMenu';
 import { useViewer } from '@/components/ViewerProvider';
 import { useT } from '@/i18n/client';
 
@@ -24,14 +25,15 @@ type Props = { postId: string; likes: number; title: string; url: string };
 
 export function ArticleActions({ postId, likes, title, url }: Props) {
   const viewer = useViewer();
-  const t = useT().post.actions;
+  const all = useT();
+  const t = all.post.actions;
+  const newTab = all.common.newTab;
   const { show, toast } = useToast();
   const isLiked = viewer.likes.has(postId);
   const isBookmarked = viewer.bookmarks.has(postId);
   // `likes` viene del server e incluye el like propio si ya existía.
   const [initiallyLiked] = useState(() => viewer.likes.has(postId));
-  const [shareOpen, setShareOpen] = useState(false);
-  const shareRef = useRef<HTMLDivElement>(null);
+  const share = useMenu();
   const likeCount = likes - (initiallyLiked ? 1 : 0) + (isLiked ? 1 : 0);
 
   const encodedTitle = encodeURIComponent(title);
@@ -43,32 +45,17 @@ export function ArticleActions({ postId, likes, title, url }: Props) {
     { label: 'LinkedIn', Icon: IconLinkedin, href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}` },
   ];
 
-  useEffect(() => {
-    function closeMenu(event: MouseEvent) {
-      if (!shareRef.current?.contains(event.target as Node)) setShareOpen(false);
-    }
-    function closeWithEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') setShareOpen(false);
-    }
-    document.addEventListener('mousedown', closeMenu);
-    document.addEventListener('keydown', closeWithEscape);
-    return () => {
-      document.removeEventListener('mousedown', closeMenu);
-      document.removeEventListener('keydown', closeWithEscape);
-    };
-  }, []);
-
   async function shareInstagram() {
     const result = await nativeShare({ title, url });
     if (result === 'unsupported') {
       show((await copyLink(url)) ? t.linkCopiedInstagram : t.copyFailed);
     }
-    setShareOpen(false);
+    share.close();
   }
 
   async function copy() {
     show((await copyLink(url)) ? t.linkCopied : t.copyFailed);
-    setShareOpen(false);
+    share.close();
   }
 
   return (
@@ -90,21 +77,24 @@ export function ArticleActions({ postId, likes, title, url }: Props) {
       >
         {isBookmarked ? <IconBookmarkFill size={14} /> : <IconBookmark size={14} />}
       </button>
-      <div className="article__share" ref={shareRef}>
+      <div className="article__share" ref={share.rootRef} onKeyDown={share.onKeyDown}>
         <button
+          ref={share.triggerRef}
           className="icon-btn"
-          onClick={() => setShareOpen((open) => !open)}
+          onClick={() => share.setOpen((open) => !open)}
           aria-label={t.share}
-          aria-expanded={shareOpen}
+          aria-expanded={share.open}
           aria-haspopup="menu"
+          aria-controls="article-share-menu"
         >
           <IconShare size={14} />
         </button>
-        {shareOpen && (
-          <div className="article__share-menu" role="menu" aria-label={t.shareMenu}>
+        {share.open && (
+          <div className="article__share-menu" id="article-share-menu" role="menu" aria-label={t.shareMenu}>
             {shareLinks.map(({ label, Icon, href }) => (
-              <a key={label} href={href} target="_blank" rel="noopener noreferrer" role="menuitem" onClick={() => setShareOpen(false)}>
+              <a key={label} href={href} target="_blank" rel="noopener noreferrer" role="menuitem" onClick={() => share.close()}>
                 <Icon size={15} /> {label}
+                <span className="sr-only"> ({newTab})</span>
               </a>
             ))}
             <button type="button" role="menuitem" onClick={shareInstagram}>

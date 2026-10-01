@@ -32,6 +32,12 @@ const nextConfig: NextConfig = {
           { key: 'Cache-Control', value: 'private, no-store' },
         ],
       },
+      // Estáticos de public/: los nombres no llevan hash, así que no son
+      // `immutable`; un día en el navegador y una semana revalidando en la CDN.
+      ...['images', 'videos', 'brand', 'icons'].map((dir) => ({
+        source: `/${dir}/:path*`,
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }],
+      })),
     ];
   },
   async redirects() {

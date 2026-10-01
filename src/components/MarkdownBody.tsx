@@ -46,6 +46,8 @@ export function MarkdownBody({ source }: { source: string }) {
   };
 
   const components: Components = {
+    // El título del post ya es el único h1 de la página: uno dentro del cuerpo baja a h2.
+    h1: ({ children }) => <h2>{children}</h2>,
     h2: ({ children }) => <h2 id={idFor(children)}>{children}</h2>,
     h3: ({ children }) => <h3 id={idFor(children)}>{children}</h3>,
     a: ({ href = '', children }) =>
@@ -61,9 +63,15 @@ export function MarkdownBody({ source }: { source: string }) {
         <table>{children}</table>
       </div>
     ),
-    // Imágenes de posts: dominio y tamaño arbitrarios.
+    // Un video no descarga nada hasta que se reproduce; con autoplay, solo los metadatos.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    video: ({ node, autoPlay, ...props }) => (
+      <video {...props} autoPlay={autoPlay} preload={autoPlay ? 'metadata' : 'none'} />
+    ),
+    // Imágenes de posts: dominio y tamaño arbitrarios, así que no pueden ser
+    // next/image. Sin `alt` se tratan como decorativas (alt vacío).
     // eslint-disable-next-line @next/next/no-img-element
-    img: ({ src, alt }) => <img src={typeof src === 'string' ? src : undefined} alt={alt ?? ''} loading="lazy" />,
+    img: ({ src, alt }) => <img src={typeof src === 'string' ? src : undefined} alt={alt ?? ''} loading="lazy" decoding="async" />,
   };
 
   return (
