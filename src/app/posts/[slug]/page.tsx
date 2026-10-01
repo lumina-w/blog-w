@@ -1,6 +1,5 @@
 import type { Prisma } from '@prisma/client';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 
@@ -16,6 +15,13 @@ import { IconArrowLeft, IconArrowRight, IconClock } from '@/components/icons';
 import { JsonLd } from '@/components/JsonLd';
 import { MarkdownBody } from '@/components/MarkdownBody';
 import { Newsletter } from '@/components/Newsletter';
+import { AlternateLinks } from '@/i18n/alternates';
+import type { Locale } from '@/i18n/config';
+import Link from '@/i18n/client';
+import { fmt } from '@/i18n/format';
+import { toPublicPath } from '@/i18n/paths';
+import { localizedMetadata } from '@/i18n/seo';
+import { absoluteUrl, getLocale, getT } from '@/i18n/server';
 import { db, publicAuthorSelect } from '@/lib/db';
 import { getCategory } from '@/lib/categories';
 import { fmtDateLong, initials } from '@/lib/format';
@@ -23,16 +29,11 @@ import { extractToc } from '@/lib/markdown';
 import { getPublishedPosts, summaryInclude, toSummary } from '@/lib/posts';
 import { getCurrentUser } from '@/lib/session';
 import { DEFAULT_OG_IMAGE, SITE, SITE_URL } from '@/lib/site';
+import { interactionId, versionsOf } from '@/lib/translations';
 
-const STATUS_LABEL: Record<string, string> = {
-  draft: 'Borrador: solo lo ves tú.',
-  pending: 'En revisión: se publica cuando el admin lo apruebe.',
-  rejected: 'Devuelto por el admin. Edítalo y vuelve a enviarlo.',
-};
-
-const getPost = cache(async (slug: string) =>
+const getPost = cache(async (lang: Locale, slug: string) =>
   db.post.findUnique({
-    where: { slug },
+    where: { lang_slug: { lang, slug } },
     include: {
       ...summaryInclude,
       author: { select: publicAuthorSelect },
@@ -61,24 +62,41 @@ async function loadComments(postId: string, viewer: { id: string; isAdmin: boole
 
 type Params = Promise<{ slug: string }>;
 
+/** Versiones publicadas de un post: ruta interna de cada idioma (para hreflang y el selector de idioma). */
+const getVersionPaths = cache(async (id: string, translationOfId: string | null) => {
+  const versions = await versionsOf({ id, translationOfId });
+  return Object.fromEntries(
+    versions.filter((v) => v.status === 'published').map((v) => [v.lang, `/posts/${v.slug}`]),
+  ) as Partial<Record<Locale, string>>;
+});
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const post = await getPost((await params).slug);
-  if (!post || post.status !== 'published') return { title: 'Post no encontrado' };
+  const [{ slug }, locale] = await Promise.all([params, getLocale()]);
+  const { t } = await getT();
+  const post = await getPost(locale, slug);
+  if (!post || post.status !== 'published') return { title: t.post.notFoundTitle };
+  const paths = await getVersionPaths(post.id, post.translationOfId);
+  const seo = localizedMetadata(locale, `/posts/${post.slug}`, paths);
+  const image = post.cover ?? DEFAULT_OG_IMAGE;
   return {
     title: post.title,
     description: post.description,
     // `alternates` del post reemplaza al del layout: se repite el feed.
-    alternates: { canonical: `/posts/${post.slug}`, types: { 'application/rss+xml': '/feed.xml' } },
+    alternates: seo.alternates,
     openGraph: {
+      ...seo.openGraph,
       type: 'article',
       title: post.title,
       description: post.description,
       publishedTime: post.publishedAt?.toISOString(),
+      modifiedTime: post.updatedAt.toISOString(),
       authors: [post.author.name],
+      ...(post.tags.length > 0 && { tags: post.tags }),
       // El openGraph del post reemplaza al del layout, así que la imagen por
       // defecto se repite aquí cuando no hay portada.
-      images: [post.cover ?? DEFAULT_OG_IMAGE],
+      images: [image],
     },
+    twitter: { card: 'summary_large_image', title: post.title, description: post.description, images: [image] },
   };
 }
 
@@ -105,12 +123,16 @@ function buildTree(flat: CommentRow[]): CommentNode[] {
 }
 
 export default async function PostPage({ params }: { params: Params }) {
-  const { slug } = await params;
-  const [post, viewer] = await Promise.all([getPost(slug), getCurrentUser()]);
+  const [{ slug }, locale] = await Promise.all([params, getLocale()]);
+  const { t } = await getT();
+  const tp = t.post.article;
+  const [post, viewer] = await Promise.all([getPost(locale, slug), getCurrentUser()]);
   if (!post) notFound();
 
   const isPublished = post.status === 'published';
-  const comments = isPublished ? await loadComments(post.id, viewer) : [];
+  // Likes, guardados y comentarios viven en el post original (id de interacción).
+  const postId = interactionId(post);
+  const comments = isPublished ? await loadComments(postId, viewer) : [];
   // Borradores: solo el autor. En revisión o devueltos: autor y admin.
   const canPreview = viewer && (viewer.id === post.authorId || (viewer.isAdmin && post.status !== 'draft'));
   if (!isPublished && !canPreview) notFound();
@@ -118,16 +140,21 @@ export default async function PostPage({ params }: { params: Params }) {
   const summary = toSummary(post);
   const author = post.author;
   const toc = extractToc(post.body);
-  const url = `${SITE_URL}/posts/${post.slug}`;
+  const url = absoluteUrl(`/posts/${post.slug}`, locale);
+  const versionPaths = isPublished ? await getVersionPaths(post.id, post.translationOfId) : {};
+  const otherLang: Locale = locale === 'es' ? 'en' : 'es';
+  const otherPath = versionPaths[otherLang];
+  const publicPathEs = versionPaths.es ? toPublicPath(versionPaths.es, 'es') : undefined;
+  const publicPathEn = versionPaths.en ? toPublicPath(versionPaths.en, 'en') : undefined;
 
   const sameCategory = isPublished
-    ? await getPublishedPosts({ category: post.category, id: { not: post.id } })
+    ? await getPublishedPosts(locale, { category: post.category, id: { not: post.id } })
     : [];
   const related =
     sameCategory.length > 0
       ? sameCategory.slice(0, 3)
       : isPublished
-        ? (await getPublishedPosts({ id: { not: post.id } })).slice(0, 3)
+        ? (await getPublishedPosts(locale, { id: { not: post.id } })).slice(0, 3)
         : [];
 
   return (
@@ -139,14 +166,22 @@ export default async function PostPage({ params }: { params: Params }) {
             '@type': 'BlogPosting',
             headline: post.title,
             description: post.description,
-            inLanguage: 'es',
+            inLanguage: locale === 'es' ? 'es-CO' : 'en',
+            url,
             datePublished: (post.publishedAt ?? post.createdAt).toISOString(),
             dateModified: post.updatedAt.toISOString(),
             articleSection: summary.categoryName,
             ...(post.tags.length > 0 && { keywords: post.tags.join(', ') }),
             image: new URL(post.cover ?? DEFAULT_OG_IMAGE, SITE_URL).toString(),
             mainEntityOfPage: { '@type': 'WebPage', '@id': url },
-            author: { '@type': 'Person', name: post.author.name, url: `${SITE_URL}/profile/${post.author.username}` },
+            author: { '@type': 'Person', name: post.author.name, url: absoluteUrl(`/profile/${post.author.username}`, locale) },
+            ...(otherPath && {
+              [post.translationOfId ? 'translationOfWork' : 'workTranslation']: {
+                '@type': 'BlogPosting',
+                inLanguage: otherLang === 'es' ? 'es-CO' : 'en',
+                url: absoluteUrl(otherPath, otherLang),
+              },
+            }),
             publisher: {
               '@type': 'Organization',
               name: SITE.brand,
@@ -156,34 +191,35 @@ export default async function PostPage({ params }: { params: Params }) {
           }}
         />
       )}
+      {publicPathEs && publicPathEn && <AlternateLinks links={{ es: publicPathEs, en: publicPathEn }} />}
       <ReadingProgress />
       <div className="article__hero">
         <div className="container container--narrow">
           {!isPublished && (
             <div className="notice" style={{ marginBottom: '24px' }}>
-              <strong>Vista previa.</strong> {STATUS_LABEL[post.status] ?? ''}
-              {post.status === 'rejected' && post.reviewNote && <> Nota: {post.reviewNote}</>}{' '}
-              {viewer?.id === post.authorId && <Link href={`/write/${post.id}`}>Editar</Link>}
+              <strong>{tp.previewLabel}</strong> {(tp.status as Record<string, string>)[post.status] ?? ''}
+              {post.status === 'rejected' && post.reviewNote && <> {fmt(tp.note, { note: post.reviewNote })}</>}{' '}
+              {viewer?.id === post.authorId && <Link href={`/write/${postId}`}>{tp.edit}</Link>}
             </div>
           )}
           <div className="article__context">
             <Link className="article__back" href="/">
-              <IconArrowLeft size={13} stroke={2} /> Volver al blog
+              <IconArrowLeft size={13} stroke={2} /> {tp.back}
             </Link>
             <Link className="tag" href={`/category/${getCategory(post.category)?.slug ?? 'ai'}`}>
               {summary.categoryName}
             </Link>
-            <span className="meta">{fmtDateLong(summary.date)}</span>
+            <span className="meta">{fmtDateLong(summary.date, locale)}</span>
             <span className="meta">
               <IconClock size={12} stroke={2} style={{ marginRight: '4px', verticalAlign: 'middle' }} />{' '}
-              {summary.readMinutes} min de lectura
+              {fmt(tp.readTime, { n: summary.readMinutes })}
             </span>
           </div>
           <h1 className="article__title">{post.title}</h1>
           <p className="article__lead">{post.description}</p>
           <div className="article__meta">
             <Byline author={summary.author} size="lg" />
-            {isPublished && <ArticleActions postId={post.id} likes={summary.likes} title={post.title} url={url} />}
+            {isPublished && <ArticleActions postId={postId} likes={summary.likes} title={post.title} url={url} />}
           </div>
         </div>
       </div>
@@ -225,7 +261,7 @@ export default async function PostPage({ params }: { params: Params }) {
               </div>
               {author.bio && <p className="author-card__bio">{author.bio}</p>}
               <Link className="author-card__link" href={`/profile/${author.username}`}>
-                Ver todos sus posts <IconArrowRight size={12} stroke={2} />
+                {tp.allPosts} <IconArrowRight size={12} stroke={2} />
               </Link>
             </div>
 
@@ -233,7 +269,7 @@ export default async function PostPage({ params }: { params: Params }) {
 
             {related.length > 0 && (
               <div className="share-card">
-                <div className="share-card__label">Sigue leyendo</div>
+                <div className="share-card__label">{tp.related}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '8px' }}>
                   {related.map((r) => (
                     <Link key={r.id} href={`/posts/${r.slug}`} className="plain" style={{ cursor: 'pointer' }}>
@@ -270,7 +306,7 @@ export default async function PostPage({ params }: { params: Params }) {
         </div>
       </div>
 
-      {isPublished && <Comments postId={post.id} initial={buildTree(comments)} />}
+      {isPublished && <Comments postId={postId} initial={buildTree(comments)} />}
 
       <Newsletter />
     </article>

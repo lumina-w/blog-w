@@ -15,7 +15,7 @@
 - ✅ Comment moderation (automatic hold + queue in /admin) and rate limiting on every write and email-sending action
 - ✅ Unit tests (vitest) running in CI
 - ✅ Admin panel: approve/return posts, pick the featured post, generate invitations
-- ✅ Posts of the old Astro site migrated to the database (seed)
+- ✅ Posts of the old Astro site migrated to the database (now imported from content/posts)
 - ✅ Image upload to Supabase Storage: post covers, images inside posts and profile photos (checked by file signature, 4 MB / 2 MB caps)
 - ✅ User management in `/admin/users`: search, suspend / reactivate, delete account with all its content
 - ✅ Newsletter send flow: a published post goes to the Brevo list from `/admin` (test send, confirmation, resend guard)

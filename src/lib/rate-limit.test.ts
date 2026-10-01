@@ -23,8 +23,8 @@ describe('clientIp', () => {
 describe('rateLimitMessage', () => {
   const now = new Date('2026-09-29T12:00:00.000Z');
   it('rounds up to whole minutes, minimum one', () => {
-    expect(rateLimitMessage({ resetAt: new Date(now.getTime() + 10 * 1000) }, now)).toContain('1 minuto.');
-    expect(rateLimitMessage({ resetAt: new Date(now.getTime() + 61 * 1000) }, now)).toContain('2 minutos.');
+    expect(rateLimitMessage({ resetAt: new Date(now.getTime() + 10 * 1000) }, 'es', now)).toContain('1 minuto.');
+    expect(rateLimitMessage({ resetAt: new Date(now.getTime() + 61 * 1000) }, 'es', now)).toContain('2 minutos.');
   });
 });
 

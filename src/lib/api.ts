@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
-import { checkRateLimits, rateLimitMessage, type RateLimitRule } from '@/lib/rate-limit';
+import { getT } from '@/i18n/server';
+import { checkRateLimits, rateLimitText, type RateLimitRule } from '@/lib/rate-limit';
 import { getCurrentUser, type CurrentUser } from '@/lib/session';
 
 export function jsonError(error: string, status: number) {
@@ -19,7 +20,7 @@ export async function readJson<T>(request: Request): Promise<Partial<T>> {
 /** Usuario de la sesión o una respuesta 401 lista para devolver. */
 export async function apiUser(): Promise<CurrentUser | NextResponse> {
   const user = await getCurrentUser();
-  return user ?? jsonError('Inicia sesión para continuar.', 401);
+  return user ?? jsonError((await getT()).t.api.unauthorized, 401);
 }
 
 /** Respuesta 429 lista para devolver si alguna regla bloquea; null si todas pasan. */
@@ -28,7 +29,7 @@ export async function rateLimitedResponse(rules: RateLimitRule[]) {
   if (!blocked) return null;
   const retryAfter = Math.max(1, Math.ceil((blocked.resetAt.getTime() - Date.now()) / 1000));
   return NextResponse.json(
-    { error: rateLimitMessage(blocked) },
+    { error: await rateLimitText(blocked) },
     { status: 429, headers: { 'Retry-After': String(retryAfter) } },
   );
 }

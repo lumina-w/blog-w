@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "vercel-build": "if [ \"$VERCEL_ENV\" = production ]; then prisma migrate deploy && node prisma/seed.mjs; fi && next build",
+    "vercel-build": "if [ \"$VERCEL_ENV\" = production ]; then prisma migrate deploy && node prisma/import-posts.mjs; fi && next build",
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
@@ -44,8 +44,5 @@
   },
   "engines": {
     "node": ">=20"
-  },
-  "prisma": {
-    "seed": "node prisma/seed.mjs"
   }
 }

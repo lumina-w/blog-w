@@ -1,19 +1,20 @@
 'use client';
 
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   IconBell,
   IconClose,
   IconMenu,
   IconPen,
-  IconSearch,
 } from '@/components/icons';
-import { SearchOverlay } from '@/components/SearchOverlay';
+import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { NavSearch } from '@/components/NavSearch';
+import Link, { useInternalPathname, useLocalizePath, useT } from '@/i18n/client';
+import { fmt } from '@/i18n/format';
 import { CATEGORIES } from '@/lib/categories';
+import { withUtm } from '@/lib/analytics';
 import { SITE } from '@/lib/site';
 
 export type NavUser = {
@@ -25,9 +26,11 @@ export type NavUser = {
 };
 
 export function Nav({ user, unread }: { user: NavUser | null; unread: number }) {
-  const pathname = usePathname();
+  const pathname = useInternalPathname();
+  const t = useT();
+  const tn = t.nav;
+  const localize = useLocalizePath();
   const [scrolled, setScrolled] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -37,19 +40,6 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
     on();
     window.addEventListener('scroll', on, { passive: true });
     return () => window.removeEventListener('scroll', on);
-  }, []);
-
-  // Cmd+K / Ctrl+K abre la búsqueda.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setMenuOpen(false);
-        setSearchOpen((s) => !s);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   // Cierra menús al navegar.
@@ -72,8 +62,7 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
     };
   }, [menuOpen]);
 
-  const closeSearch = useCallback(() => setSearchOpen(false), []);
-  const logout = () => signOut({ callbackUrl: '/' });
+  const logout = () => signOut({ callbackUrl: localize('/') });
   const isCategory = (slug: string) => pathname === `/category/${slug}`;
 
   return (
@@ -81,47 +70,45 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
       <header className={`nav ${scrolled ? 'scrolled' : ''}`}>
         <div className="container nav__inner">
           <div className="nav__brand">
-            <a className="nav__brand-link" href={SITE.mainSite} aria-label="Lúmina W, sitio principal">
+            <a
+              className="nav__brand-link"
+              href={withUtm(SITE.mainSite, { campaign: 'blog_nav', content: 'logo' })}
+              aria-label={tn.brandAria}
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/logo-mark.png" alt="" />
-              <span className="nav__wordmark">Lúmina W</span>
+              <span className="nav__wordmark">{tn.brandName}</span>
             </a>
             <span className="nav__sep" />
-            <Link className="nav__blogmark" href="/" aria-label="Blog, inicio">
-              Blog
+            <Link className="nav__blogmark" href="/" aria-label={tn.blogAria}>
+              {tn.blog}
             </Link>
           </div>
-          <nav className="nav__links" aria-label="Categorías">
+          <nav className="nav__links" aria-label={tn.categoriesAria}>
             <Link className={`nav__link ${pathname === '/' ? 'active' : ''}`} href="/">
-              Inicio
+              {tn.home}
             </Link>
             {CATEGORIES.map((c) => (
               <Link key={c.id} className={`nav__link ${isCategory(c.slug) ? 'active' : ''}`} href={`/category/${c.slug}`}>
-                {c.name}
+                {t.categories[c.id].name}
               </Link>
             ))}
+            <Link className={`nav__link ${pathname === '/products' ? 'active' : ''}`} href="/products">
+              {tn.products}
+            </Link>
           </nav>
           <div className="nav__cta">
-            <button
-              className="nav__search-btn"
-              onClick={() => {
-                setMenuOpen(false);
-                setSearchOpen(true);
-              }}
-              aria-label="Buscar"
-            >
-              <IconSearch size={14} /> <span className="nav__search-label">Buscar</span> <kbd>⌘K</kbd>
-            </button>
+            <NavSearch />
 
             {user ? (
               <>
                 <Link className="nav__btn nav__cta-desktop" href="/write">
-                  <IconPen size={13} stroke={2} /> Escribir
+                  <IconPen size={13} stroke={2} /> {tn.write}
                 </Link>
                 <Link
                   className="nav__icon-btn nav__cta-desktop"
                   href="/notifications"
-                  aria-label={unread > 0 ? `Notificaciones, ${unread} sin leer` : 'Notificaciones'}
+                  aria-label={unread > 0 ? fmt(tn.notificationsUnread, { n: unread }) : tn.notifications}
                 >
                   <IconBell size={15} />
                   {unread > 0 && <span className="nav__badge">{unread > 99 ? '99+' : unread}</span>}
@@ -132,7 +119,7 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
                     onClick={() => setMenuOpen((o) => !o)}
                     aria-haspopup="menu"
                     aria-expanded={menuOpen}
-                    aria-label="Menú de cuenta"
+                    aria-label={tn.accountMenu}
                   >
                     {user.avatar ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -148,21 +135,21 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
                         <div className="nav__menu-user">@{user.username}</div>
                       </div>
                       <Link href={`/profile/${user.username}`} role="menuitem">
-                        Mi perfil
+                        {tn.myProfile}
                       </Link>
                       <Link href="/me" role="menuitem">
-                        Mi cuenta y posts
+                        {tn.myAccount}
                       </Link>
                       <Link href="/write" role="menuitem">
-                        Escribir un post
+                        {tn.writePost}
                       </Link>
                       {user.isAdmin && (
                         <Link href="/admin" role="menuitem">
-                          Panel de aprobación
+                          {tn.adminPanel}
                         </Link>
                       )}
                       <button type="button" onClick={logout} role="menuitem">
-                        Cerrar sesión
+                        {tn.signOut}
                       </button>
                     </div>
                   )}
@@ -171,19 +158,21 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
             ) : (
               <>
                 <Link className="nav__auth-link nav__cta-desktop" href="/auth/signin">
-                  Iniciar sesión
+                  {tn.signIn}
                 </Link>
                 <Link className="nav__btn nav__cta-desktop" href="/auth/register">
-                  Crear cuenta
+                  {tn.register}
                 </Link>
               </>
             )}
+
+            <LanguageSwitch className="nav__cta-desktop" />
 
             <button
               className="nav__icon-btn nav__toggle"
               onClick={() => setMobileOpen((o) => !o)}
               aria-expanded={mobileOpen}
-              aria-label={mobileOpen ? 'Cerrar menú' : 'Abrir menú'}
+              aria-label={mobileOpen ? tn.closeMenu : tn.openMenu}
             >
               {mobileOpen ? <IconClose size={16} /> : <IconMenu size={16} />}
             </button>
@@ -193,24 +182,30 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
         {mobileOpen && (
           <div className="nav__mobile">
             <div className="container">
-              <nav className="nav__mobile-links" aria-label="Menú">
+              <nav className="nav__mobile-links" aria-label={tn.menuAria}>
                 <Link href="/" className={pathname === '/' ? 'active' : ''}>
-                  Inicio
+                  {tn.home}
                 </Link>
                 {CATEGORIES.map((c) => (
                   <Link key={c.id} href={`/category/${c.slug}`} className={isCategory(c.slug) ? 'active' : ''}>
-                    {c.name}
+                    {t.categories[c.id].name}
                   </Link>
                 ))}
+                <Link href="/products" className={pathname === '/products' ? 'active' : ''}>
+                  {tn.products}
+                </Link>
                 {user && (
                   <>
-                    <Link href="/write">Escribir un post</Link>
-                    <Link href="/notifications">Notificaciones{unread > 0 ? ` (${unread})` : ''}</Link>
-                    <Link href={`/profile/${user.username}`}>Mi perfil</Link>
-                    <Link href="/me">Mi cuenta y posts</Link>
-                    {user.isAdmin && <Link href="/admin">Panel de aprobación</Link>}
+                    <Link href="/write">{tn.writePost}</Link>
+                    <Link href="/notifications">
+                      {tn.notifications}
+                      {unread > 0 ? ` (${unread})` : ''}
+                    </Link>
+                    <Link href={`/profile/${user.username}`}>{tn.myProfile}</Link>
+                    <Link href="/me">{tn.myAccount}</Link>
+                    {user.isAdmin && <Link href="/admin">{tn.adminPanel}</Link>}
                     <button type="button" onClick={logout}>
-                      Cerrar sesión
+                      {tn.signOut}
                     </button>
                   </>
                 )}
@@ -218,18 +213,20 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
               {!user && (
                 <div className="nav__mobile-auth">
                   <Link className="btn-primary btn-sm" href="/auth/register">
-                    Crear cuenta
+                    {tn.register}
                   </Link>
                   <Link className="btn-secondary btn-sm" href="/auth/signin">
-                    Iniciar sesión
+                    {tn.signIn}
                   </Link>
                 </div>
               )}
+              <div className="nav__mobile-auth">
+                <LanguageSwitch />
+              </div>
             </div>
           </div>
         )}
       </header>
-      <SearchOverlay open={searchOpen} onClose={closeSearch} />
     </>
   );
 }

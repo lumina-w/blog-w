@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 
@@ -8,6 +7,8 @@ import { Avatar } from '@/components/Avatar';
 import { IconArrowRight } from '@/components/icons';
 import { CommentMarkdown } from '@/components/CommentMarkdown';
 import { useViewer } from '@/components/ViewerProvider';
+import Link, { useLocale, useT } from '@/i18n/client';
+import { pluralize } from '@/i18n/format';
 import { MAX_COMMENT_LENGTH } from '@/lib/constants';
 import { fmtRelative } from '@/lib/format';
 
@@ -53,6 +54,7 @@ function CommentForm({
   onCancel?: () => void;
   compact?: boolean;
 }) {
+  const t = useT().post.comments;
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -72,7 +74,7 @@ function CommentForm({
     setPending(false);
     if (!res?.ok) {
       const data = (await res?.json().catch(() => null)) as { error?: string } | null;
-      setError(data?.error ?? 'No pudimos publicar el comentario. Intenta de nuevo.');
+      setError(data?.error ?? t.publishFailed);
       return;
     }
     const created = (await res.json()) as CommentNode;
@@ -84,11 +86,11 @@ function CommentForm({
   return (
     <form className={`comments__form ${compact ? 'comment__reply-form' : ''}`} onSubmit={submit}>
       <textarea
-        placeholder={compact ? 'Escribe tu respuesta.' : 'Escribe tu respuesta. Markdown ligero soportado.'}
+        placeholder={compact ? t.replyPlaceholder : t.placeholder}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         maxLength={MAX_COMMENT_LENGTH}
-        aria-label="Comentario"
+        aria-label={t.ariaLabel}
       />
       {error && (
         <div className="notice notice--error" role="alert">
@@ -97,16 +99,16 @@ function CommentForm({
       )}
       {held && (
         <div className="notice" role="status">
-          Tu comentario quedó en revisión. Se publica cuando la admin lo apruebe y te avisamos en tus notificaciones.
+          {t.held}
         </div>
       )}
       <div className="comments__form-row">
         {compact ? (
           <button type="button" className="comment__action" onClick={onCancel}>
-            Cancelar
+            {t.cancel}
           </button>
         ) : (
-          <small>Sé respetuoso. No tolerancia con spam ni recruiting agresivo.</small>
+          <small>{t.rules}</small>
         )}
         <button
           type="submit"
@@ -114,7 +116,7 @@ function CommentForm({
           style={{ fontSize: '13.5px', padding: '8px 14px' }}
           disabled={pending || !draft.trim()}
         >
-          Publicar <IconArrowRight size={14} stroke={2} />
+          {t.publish} <IconArrowRight size={14} stroke={2} />
         </button>
       </div>
     </form>
@@ -123,13 +125,15 @@ function CommentForm({
 
 export function Comments({ postId, initial }: Props) {
   const pathname = usePathname();
+  const locale = useLocale();
+  const t = useT().post.comments;
   const viewer = useViewer();
   const [comments, setComments] = useState(initial);
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const total = countAll(comments);
 
   async function del(id: string) {
-    if (!window.confirm('¿Eliminar este comentario y sus respuestas?')) return;
+    if (!window.confirm(t.confirmDelete)) return;
     const res = await fetch(`/api/comments/${id}`, { method: 'DELETE' }).catch(() => null);
     if (res?.ok) setComments((c) => remove(c, id));
   }
@@ -143,8 +147,8 @@ export function Comments({ postId, initial }: Props) {
             <Link href={`/profile/${c.author.username}`} className="comment__name plain">
               {c.author.name}
             </Link>
-            <span className="comment__time">{fmtRelative(c.createdAt)}</span>
-            {c.pending && <span className="status status--pending">En revisión</span>}
+            <span className="comment__time">{fmtRelative(c.createdAt, locale)}</span>
+            {c.pending && <span className="status status--pending">{t.heldBadge}</span>}
           </div>
           <div className="comment__text">
             <CommentMarkdown source={c.body} />
@@ -153,12 +157,12 @@ export function Comments({ postId, initial }: Props) {
             <div className="comment__actions">
               {depth < 3 && !c.pending && (
                 <button type="button" className="comment__action" onClick={() => setReplyTo(c.id)}>
-                  Responder
+                  {t.reply}
                 </button>
               )}
               {(viewer.userId === c.author.id || viewer.isAdmin) && (
                 <button type="button" className="comment__action" onClick={() => del(c.id)}>
-                  Eliminar
+                  {t.delete}
                 </button>
               )}
             </div>
@@ -187,29 +191,29 @@ export function Comments({ postId, initial }: Props) {
     <section className="comments" id="comentarios">
       <div className="container container--narrow">
         <div className="comments__head">
-          <h2>Comentarios</h2>
+          <h2>{t.title}</h2>
           <span className="comments__count">
-            {total} {total === 1 ? 'respuesta' : 'respuestas'}
+            {pluralize(t.count, total)}
           </span>
         </div>
         {viewer.loggedIn ? (
           <CommentForm postId={postId} onCreated={(c) => setComments((cs) => insert(cs, c))} />
         ) : (
           <div className="comments__login">
-            <p>Inicia sesión para comentar, dar like y guardar posts.</p>
+            <p>{t.loginPrompt}</p>
             <div className="comments__login-actions">
               <Link className="btn-secondary btn-sm" href={`/auth/signin?callbackUrl=${encodeURIComponent(pathname)}`}>
-                Iniciar sesión
+                {t.signIn}
               </Link>
               <Link className="btn-primary btn-sm" href={`/auth/register?callbackUrl=${encodeURIComponent(pathname)}`}>
-                Crear cuenta
+                {t.register}
               </Link>
             </div>
           </div>
         )}
         <div>
           {comments.length === 0 ? (
-            <p className="comments__empty">Todavía no hay comentarios. Abre la conversación.</p>
+            <p className="comments__empty">{t.empty}</p>
           ) : (
             comments.map((c) => renderComment(c, 0))
           )}

@@ -1,28 +1,27 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 
+import Link from '@/i18n/client';
+import { getT } from '@/i18n/server';
+import { localizedMetadata } from '@/i18n/seo';
 import { RefreshOnMount } from '@/components/RefreshOnMount';
 import { db } from '@/lib/db';
 import { fmtRelative } from '@/lib/format';
 import { requireUser } from '@/lib/session';
 
-export const metadata: Metadata = { title: 'Notificaciones', robots: { index: false } };
-
-const FALLBACK: Record<string, string> = {
-  reply: 'Tienes una respuesta nueva.',
-  follow: 'Tienes un seguidor nuevo.',
-  favorite: 'Guardaron uno de tus posts.',
-  like: 'A alguien le gustó uno de tus posts.',
-  post_pending: 'Hay un post esperando revisión.',
-  post_approved: 'Tu post fue aprobado.',
-  post_rejected: 'Tu post fue devuelto.',
-  comment_pending: 'Hay un comentario esperando revisión.',
-  comment_approved: 'Tu comentario fue aprobado.',
-  comment_rejected: 'Tu comentario no se publicó.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t, locale } = await getT();
+  return {
+    title: t.account.notificationsPage.meta.title,
+    robots: { index: false },
+    ...localizedMetadata(locale, '/notifications'),
+  };
+}
 
 export default async function NotificationsPage() {
   const user = await requireUser('/notifications');
+  const { t, locale } = await getT();
+  const p = t.account.notificationsPage;
+  const fallback: Record<string, string> = p.fallback;
   const notifications = await db.notification.findMany({
     where: { userId: user.id },
     orderBy: { createdAt: 'desc' },
@@ -38,24 +37,25 @@ export default async function NotificationsPage() {
       <RefreshOnMount when={unreadIds.length > 0} />
       <section className="section-hero">
         <div className="container">
-          <div className="section-hero__kicker">Cuenta</div>
-          <h1 className="section-hero__h">Notificaciones.</h1>
-          <p className="section-hero__sub">Respuestas, likes, seguidores y el estado de tus posts en revisión.</p>
+          <div className="section-hero__kicker">{p.kicker}</div>
+          <h1 className="section-hero__h">{p.title}</h1>
+          <p className="section-hero__sub">{p.sub}</p>
         </div>
       </section>
       <section className="section">
         <div className="container container--narrow">
           {notifications.length === 0 ? (
-            <p className="empty">No tienes notificaciones todavía.</p>
+            <p className="empty">{p.empty}</p>
           ) : (
             <div className="item-list">
               {notifications.map((n) => {
-                const text = n.message ?? FALLBACK[n.type] ?? 'Notificación';
+                // `message` ya se guardó en el idioma de quien la recibe.
+                const text = n.message ?? fallback[n.type] ?? p.fallbackDefault;
                 return (
                   <div key={n.id} className={`notif ${unreadIds.includes(n.id) ? '' : 'notif--read'}`}>
                     <span className="notif__dot" aria-hidden="true" />
                     <p className="notif__text">{n.link ? <Link href={n.link}>{text}</Link> : text}</p>
-                    <span className="notif__time">{fmtRelative(n.createdAt)}</span>
+                    <span className="notif__time">{fmtRelative(n.createdAt, locale)}</span>
                   </div>
                 );
               })}

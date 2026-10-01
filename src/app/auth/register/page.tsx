@@ -1,32 +1,42 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { AuthShell } from '@/components/auth/AuthShell';
 import { OAuthButtons } from '@/components/auth/OAuthButtons';
 import { RegisterForm } from '@/components/auth/RegisterForm';
+import Link from '@/i18n/client';
+import { localizeHref } from '@/i18n/paths';
+import { localizedMetadata } from '@/i18n/seo';
+import { getT } from '@/i18n/server';
 import { enabledOAuthProviders } from '@/lib/auth';
 import { getCurrentUser } from '@/lib/session';
 import { safeCallbackUrl } from '@/lib/utils';
 
-export const metadata: Metadata = { title: 'Crear cuenta', robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t, locale } = await getT();
+  return { title: t.auth.meta.register.title, description: t.auth.meta.register.description, robots: { index: false }, ...localizedMetadata(locale, '/auth/register') };
+}
 
 export default async function RegisterPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string }> }) {
+  const { t, locale } = await getT();
+  const a = t.auth;
   const callbackUrl = safeCallbackUrl((await searchParams).callbackUrl);
-  if (await getCurrentUser()) redirect(callbackUrl);
+  if (await getCurrentUser()) redirect(localizeHref(callbackUrl, locale));
 
   return (
     <AuthShell
-      kicker="Cuenta"
+      kicker={a.kicker}
       title={
         <>
-          Crea tu <em>cuenta</em>.
+          {a.register.titleBefore} <em>{a.register.titleEm}</em>
+          {a.register.titleAfter}
         </>
       }
-      sub="Con una cuenta puedes dar like, guardar posts, comentar y enviar tus propios posts a revisión."
+      sub={a.register.sub}
       foot={
         <>
-          ¿Ya tienes cuenta? <Link href={`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`}>Inicia sesión</Link>
+          {a.register.haveAccount}{' '}
+          <Link href={`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`}>{a.register.signin}</Link>
         </>
       }
     >
