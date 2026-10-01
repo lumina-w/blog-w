@@ -6,6 +6,11 @@ export const common = {
     accept: 'Aceptar',
     reject: 'Solo esenciales',
   },
+  dialog: {
+    title: 'Confirma la acción',
+    cancel: 'Cancelar',
+    confirm: 'Confirmar',
+  },
   notFound: {
     before: 'Aquí no hay',
     em: 'nada',

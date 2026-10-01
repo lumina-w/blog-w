@@ -240,7 +240,7 @@ export function CoverArt({ cover, image, alt = '' }: Props) {
   };
 
   return (
-    <div className={`cover cover--${palette}`}>
+    <div className={`cover cover--${palette}${image ? ' cover--image' : ''}`}>
       <div className="cover__layer">
         {image ? (
           // Portadas subidas por autores: dominio arbitrario y tamaño

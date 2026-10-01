@@ -13,7 +13,7 @@ import {
   IconLinkedin,
   IconShare,
   IconWhatsapp,
-  IconX,
+  IconXLogo,
 } from '@/components/icons';
 import { copyLink, nativeShare } from '@/components/article/share';
 import { useToast } from '@/components/article/Toast';
@@ -39,7 +39,7 @@ export function ArticleActions({ postId, likes, title, url }: Props) {
   const shareLinks = [
     { label: 'WhatsApp', Icon: IconWhatsapp, href: `https://wa.me/?text=${encodedTitle}%20${encodedUrl}` },
     { label: 'Facebook', Icon: IconFacebook, href: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}` },
-    { label: 'X', Icon: IconX, href: `https://x.com/intent/post?text=${encodedTitle}&url=${encodedUrl}` },
+    { label: 'X', Icon: IconXLogo, href: `https://x.com/intent/post?text=${encodedTitle}&url=${encodedUrl}` },
     { label: 'LinkedIn', Icon: IconLinkedin, href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}` },
   ];
 
