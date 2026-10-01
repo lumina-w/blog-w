@@ -1195,8 +1195,9 @@ body > main { flex: 1 0 auto; }
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 24px;
 }
 @media (min-width: 780px) {
-  .footer__grid { grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 36px; }
-  .footer__brand { grid-column: auto; }
+  .footer__grid { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: flex-start; gap: 36px; }
+  .footer__brand { grid-column: auto; flex: 0 1 320px; }
+  .footer__col { flex: 0 0 auto; }
 }
 .footer__brand { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 14px; max-width: 320px; }
 .footer__mark { display: inline-flex; align-items: center; gap: 12px; color: #fff; text-decoration: none; }
@@ -1677,4 +1678,115 @@ html.is-navigating #main-content {
 .cookie-banner .btn-secondary:hover { background: var(--text-on-dark); color: var(--brand-dark); border-color: var(--text-on-dark); }
 .footer__link-button {
   background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit; text-decoration: underline;
+}
+
+/* ============================================================
+   Loader entre páginas, el mismo de la landing (luminaw.co)
+   ============================================================ */
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--brand-dark);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  pointer-events: auto;
+  transition:
+    opacity 480ms ease,
+    visibility 0s linear 480ms;
+}
+.loader--hidden {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+.loader__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+.loader__logo {
+  width: 48px;
+  height: auto;
+  animation: loaderPulse 1.4s ease-in-out infinite;
+}
+.loader__bar {
+  width: 128px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.loader__bar-fill {
+  width: 0%;
+  height: 100%;
+  background: var(--brand-blue);
+  transition: width 720ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes loaderPulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loader__logo {
+    animation: none;
+  }
+  .loader__bar-fill {
+    transition: none;
+    width: 100%;
+  }
+}
+/* Al aparecer no hay retraso de visibilidad: solo se retrasa al ocultarse. */
+.loader:not(.loader--hidden) { transition: opacity 480ms ease, visibility 0s; }
+
+/* ============================================================
+   Modal de confirmación (reemplaza window.confirm) y
+   transiciones de los botones
+   ============================================================ */
+.modal {
+  position: fixed; inset: 0; z-index: 90;
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: rgba(27, 31, 40, 0.55);
+  animation: modalFade 180ms ease-out both;
+}
+.modal__panel {
+  width: 100%; max-width: 420px;
+  background: var(--bg-card); border: 1px solid var(--border-base);
+  border-radius: var(--radius-md); padding: 24px;
+  animation: modalPop 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.modal__text { margin: 0 0 20px; font-size: 15px; line-height: 1.55; color: var(--text-primary); }
+.modal__actions { display: flex; justify-content: flex-end; gap: 10px; }
+.modal--closing { animation: modalFadeOut 180ms ease-in both; }
+.modal--closing .modal__panel { animation: modalPopOut 180ms ease-in both; }
+@keyframes modalFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modalFadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes modalPop { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes modalPopOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(6px) scale(0.98); } }
+
+/* Respuesta al clic: los botones se hunden un poco y se levantan al pasar el cursor */
+.btn-primary, .btn-secondary, .btn-ghost, .icon-btn, .comment__action, .chip {
+  transition: background 180ms ease, color 180ms ease, border-color 180ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+.btn-primary:hover, .btn-secondary:hover, .icon-btn:hover { transform: translateY(-1px); }
+.btn-primary:active, .btn-secondary:active, .btn-ghost:active, .icon-btn:active, .comment__action:active, .chip:active {
+  transform: translateY(1px) scale(0.97);
+}
+.icon-btn svg { transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+.icon-btn:hover svg { transform: scale(1.12); }
+.icon-btn:active svg { transform: scale(0.9); }
+button:disabled, button:disabled:hover, button:disabled:active { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .modal, .modal__panel, .modal--closing, .modal--closing .modal__panel { animation: none; }
+  .btn-primary, .btn-secondary, .btn-ghost, .icon-btn, .comment__action, .chip, .icon-btn svg { transition: none; }
+  .btn-primary:hover, .btn-secondary:hover, .icon-btn:hover, .btn-primary:active, .btn-secondary:active,
+  .btn-ghost:active, .icon-btn:active, .comment__action:active, .chip:active { transform: none; }
 }
