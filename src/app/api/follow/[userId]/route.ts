@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { fmt } from '@/i18n/format';
+import { getT } from '@/i18n/server';
 import { apiUser, jsonError, rateLimitedResponse } from '@/lib/api';
 import { sendFollowNotification } from '@/lib/brevo';
+import { localeOf } from '@/lib/comments';
 import { db } from '@/lib/db';
 import { notify } from '@/lib/notify';
 import { LIMITS, rulesFor } from '@/lib/rate-limit';
@@ -14,11 +17,12 @@ export async function POST(_request: NextRequest, { params }: Params) {
   const limited = await rateLimitedResponse(rulesFor('follow', LIMITS.follow, { userId: user.id }));
   if (limited) return limited;
 
+  const { t } = await getT();
   const { userId } = await params;
-  if (userId === user.id) return jsonError('No puedes seguir tu propia cuenta.', 400);
+  if (userId === user.id) return jsonError(t.post.errors.cannotFollowSelf, 400);
 
-  const target = await db.user.findUnique({ where: { id: userId }, select: { id: true, email: true } });
-  if (!target) return jsonError('Usuario no encontrado.', 404);
+  const target = await db.user.findUnique({ where: { id: userId }, select: { id: true, email: true, locale: true } });
+  if (!target) return jsonError(t.post.errors.userNotFound, 404);
 
   const existing = await db.follow.findUnique({
     where: { followerId_followingId: { followerId: user.id, followingId: userId } },
@@ -31,10 +35,15 @@ export async function POST(_request: NextRequest, { params }: Params) {
     actorId: user.id,
     type: 'follow',
     referenceId: follow.id,
-    message: `${user.name} empezó a seguirte.`,
+    message: (nt) => fmt(nt.follow, { name: user.name }),
     link: `/profile/${user.username}`,
   });
-  await sendFollowNotification({ to: target.email, followerName: user.name, followerUsername: user.username });
+  await sendFollowNotification({
+    to: target.email,
+    followerName: user.name,
+    followerUsername: user.username,
+    locale: localeOf(target.locale),
+  });
   return NextResponse.json({ ok: true }, { status: 201 });
 }
 

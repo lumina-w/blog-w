@@ -8,16 +8,21 @@ Si agregas o cambias una ruta, actualiza este archivo (lo pide `CLAUDE.md`).
 - **Base:** `https://blog.luminaw.co` (en local, `http://localhost:3000`).
 - **Formato:** JSON en el cuerpo y en la respuesta, salvo `POST /api/upload`
   (multipart) y `GET /feed.xml` (XML).
+- **Idioma:** las rutas `/api/*` no llevan prefijo de idioma ni se traducen. Los
+  mensajes de error salen en el idioma de la persona: el de la cookie `lang` o,
+  sin ella, el de `Accept-Language` (español por defecto). Las páginas, en
+  cambio, van en `/...` (español, rutas en español) y `/en/...` (inglés); ver
+  [I18N](I18N.md).
 - **Sesión:** cookie de NextAuth (JWT). Las rutas marcadas *sesión* responden
-  `401 {"error":"Inicia sesión para continuar."}` sin ella. Una cuenta suspendida
+  `401 {"error":"Inicia sesión para continuar."}` (en inglés, `"Sign in to continue."`) sin ella. Una cuenta suspendida
   o con una sesión revocada cuenta como sin sesión.
-- **Errores:** `{"error": "<mensaje en español>"}` con el código HTTP que
+- **Errores:** `{"error": "<mensaje en el idioma de la persona>"}` con el código HTTP que
   corresponda (400 datos no válidos, 401 sin sesión, 403 sin permiso, 404 no
   existe, 413 archivo muy pesado, 415 tipo no permitido, 429 límite de
   frecuencia, 502/503 servicio externo).
 - **Límite de frecuencia:** al pasarse responde `429` con la cabecera
   `Retry-After` (segundos) y `{"error":"Demasiados intentos. Vuelve a intentarlo
-  en N minutos."}`. La tabla completa está en el [README](../README.md#límites-de-frecuencia).
+  en N minutos."}` (o `"Too many attempts. Try again in N minutes."`). La tabla completa está en el [README](../README.md#límites-de-frecuencia).
 - **Permisos** se leen de la base en cada request (`getCurrentUser()`), no del
   token. La admin es la cuenta con el correo de `ADMIN_EMAIL`.
 
@@ -25,17 +30,19 @@ Si agregas o cambias una ruta, actualiza este archivo (lo pide `CLAUDE.md`).
 
 ### `GET /api/posts`
 
-Posts publicados, del más reciente al más antiguo, 12 por página. Público.
+Posts publicados en el idioma de la persona (cookie `lang` o `Accept-Language`),
+del más reciente al más antiguo, 12 por página. Público.
 
 | Query | Descripción |
 |---|---|
 | `page` | Número de página (entero >= 1; un valor no válido cae a 1, uno mayor que la última devuelve la última) |
 
 **200** `PostSummary[]`: `id`, `slug`, `title`, `excerpt`, `category`,
-`categoryName`, `tags`, `cover`, `date` (ISO), `readMinutes`, `likes`,
+`categoryName` (en el idioma del post), `tags`, `cover`, `date` (ISO), `readMinutes`, `likes`,
 `comments` (solo publicados), `featured` y `author` (`id`, `username`, `name`,
-`avatar`, `headline`, `initials`). Cabecera `X-Total-Count`: total de posts
-publicados.
+`avatar`, `headline`, `initials`). `id` es el id del post original: las dos
+versiones de un post (español e inglés) comparten likes, guardados y
+comentarios. Cabecera `X-Total-Count`: total de posts publicados en ese idioma.
 
 ### `POST /api/posts`
 
@@ -47,26 +54,34 @@ publicados.
   "title": "3 a 160 caracteres",
   "description": "10 a 300 caracteres",
   "body": "Markdown, hasta 100 000 caracteres",
+  "lang": "es | en (opcional, por defecto el idioma de la persona)",
   "category": "ia | producto | diseno | desarrollo | seguridad",
   "tags": ["hasta 8", "30 caracteres cada uno"],
-  "cover": "https://... o /ruta (opcional)"
+  "cover": "https://... o /ruta (opcional)",
+  "coverTranslated": "https://... o /ruta: banner de la versión en el otro idioma",
+  "coverHasText": "true si la portada lleva texto: al usar submit o publish exige cover y coverTranslated"
 }
 ```
 
 - `draft` guarda sin enviar. `submit` lo envía a revisión (`pending`) y notifica
   a la admin. `publish` solo lo puede usar la admin; para el resto es `400`.
-- **201** `{ "id", "slug", "status" }`. El slug sale del título y se congela al
-  publicarse.
+- **201** `{ "id", "slug", "status" }`. El slug sale del título, es único por
+  idioma y se congela al publicarse.
+- Al publicarse, el post se traduce solo al otro idioma y esa versión se publica
+  con él (ver [I18N](I18N.md#posts)).
 
 ### `PATCH /api/posts/{id}`
 
 *Sesión, solo el autor.* Mismo cuerpo que `POST`. Editar un post publicado lo
 devuelve a revisión (la admin puede seguir publicando directo). **200**
-`{ "id", "slug", "status" }`. `403` si no es el autor, `404` si no existe.
+`{ "id", "slug", "status", "lang" }`. `403` si no es el autor, `404` si no
+existe. Un id de traducción se resuelve a su original; una vez publicado, el
+`lang` no cambia.
 
 ### `DELETE /api/posts/{id}`
 
-*Sesión, autor o admin.* Borra el post con sus comentarios, likes y guardados.
+*Sesión, autor o admin.* Borra el post con sus comentarios, likes y guardados,
+y su traducción.
 **200** `{ "ok": true }`.
 
 ## Comentarios
@@ -74,6 +89,9 @@ devuelve a revisión (la admin puede seguir publicando directo). **200**
 ### `POST /api/comments`
 
 *Sesión.* Límite: 10 por hora por cuenta.
+
+`postId` puede ser el id de cualquiera de las dos versiones del post: el
+comentario vive en el original y se ve en las dos.
 
 ```json
 { "postId": "…", "parentId": "… (opcional, para responder)", "body": "hasta 2000 caracteres, Markdown ligero" }
@@ -196,8 +214,11 @@ listan por qué hacen y quién puede.
 
 | Ruta | Descripción |
 |---|---|
-| `GET /feed.xml` | RSS con los 30 posts más recientes |
-| `GET /sitemap.xml` | Home, categorías, páginas legales, posts y autores |
-| `GET /robots.txt` | Bloquea `/api/`, `/admin`, `/me`, `/write`, `/notifications`, `/auth/`, `/search` |
+| `GET /feed.xml`, `GET /en/feed.xml` | RSS con los 30 posts más recientes en ese idioma |
+| `GET /sitemap.xml` | Home, categorías, páginas legales, productos, posts y autores, una entrada por idioma con sus `hreflang` |
+| `GET /robots.txt` | Bloquea `/api/` y las rutas de cuenta, escritura, notificaciones, acceso y búsqueda, en español y en inglés |
+| `GET /productos`, `GET /en/products` | TerraCore y OKroot a nivel de producto |
 | `GET /?page=N&category=SLUG` | Home paginado y filtrado; 404 si `page` no existe |
-| `GET /category/{slug}?page=N&sort=recent\|popular\|long-read` | Categoría paginada y ordenada; 404 si `page` no existe |
+| `GET /categoria/{id}`, `GET /en/category/{slug}` (`?page=N&sort=recent\|popular\|long-read`) | Categoría paginada y ordenada; 404 si `page` no existe |
+| `GET /articulos/{slug}`, `GET /en/posts/{slug}` | Un post; cada idioma tiene su slug. 404 si no está publicado (la autora y la admin ven su borrador) |
+| `GET /perfil/{username}`, `GET /en/profile/{username}` | Perfil de una autora, con sus posts en ese idioma |

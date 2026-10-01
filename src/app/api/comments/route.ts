@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { fmt } from '@/i18n/format';
+import { getT } from '@/i18n/server';
 import { apiUser, jsonError, rateLimitedResponse, readJson } from '@/lib/api';
 import { notifyCommentHeld, notifyCommentPublished } from '@/lib/comments';
 import { MAX_COMMENT_LENGTH } from '@/lib/constants';
@@ -7,6 +9,7 @@ import { db } from '@/lib/db';
 import { initials } from '@/lib/format';
 import { moderateComment } from '@/lib/moderation';
 import { LIMITS, rulesFor } from '@/lib/rate-limit';
+import { interactionId } from '@/lib/translations';
 
 export async function POST(request: NextRequest) {
   const user = await apiUser();
@@ -14,18 +17,21 @@ export async function POST(request: NextRequest) {
   const limited = await rateLimitedResponse(rulesFor('comment', LIMITS.comment, { userId: user.id }));
   if (limited) return limited;
 
-  const { postId, parentId, body } = await readJson<{ postId: string; parentId: string; body: string }>(request);
+  const { t } = await getT();
+  const { postId: requestedId, parentId, body } = await readJson<{ postId: string; parentId: string; body: string }>(request);
   const text = typeof body === 'string' ? body.trim() : '';
-  if (typeof postId !== 'string' || !text) return jsonError('Escribe un comentario.', 400);
+  if (typeof requestedId !== 'string' || !text) return jsonError(t.post.errors.commentEmpty, 400);
   if (text.length > MAX_COMMENT_LENGTH) {
-    return jsonError(`El comentario supera ${MAX_COMMENT_LENGTH} caracteres.`, 400);
+    return jsonError(fmt(t.post.errors.commentTooLong, { max: MAX_COMMENT_LENGTH }), 400);
   }
 
   const post = await db.post.findUnique({
-    where: { id: postId },
-    select: { id: true, title: true, status: true },
+    where: { id: requestedId },
+    select: { id: true, translationOfId: true, title: true, status: true },
   });
-  if (!post || post.status !== 'published') return jsonError('Post no encontrado.', 404);
+  if (!post || post.status !== 'published') return jsonError(t.post.errors.postNotFound, 404);
+  // Los comentarios viven en el post original, se pida la versión que se pida.
+  const postId = interactionId(post);
 
   const parent =
     typeof parentId === 'string' && parentId
@@ -36,8 +42,8 @@ export async function POST(request: NextRequest) {
       : null;
   // Solo se responde a comentarios visibles: una respuesta publicada bajo un
   // comentario retenido quedaría huérfana en el hilo.
-  if (parentId && (!parent || parent.postId !== post.id || parent.status !== 'published')) {
-    return jsonError('El comentario original no existe.', 400);
+  if (parentId && (!parent || parent.postId !== postId || parent.status !== 'published')) {
+    return jsonError(t.post.errors.parentNotFound, 400);
   }
 
   // La admin no se modera a sí misma.
@@ -45,7 +51,7 @@ export async function POST(request: NextRequest) {
 
   const comment = await db.comment.create({
     data: {
-      postId: post.id,
+      postId,
       parentId: parent?.id ?? null,
       body: text,
       authorId: user.id,

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { Byline } from '@/components/Byline';
@@ -7,6 +7,10 @@ import { HomeFeed } from '@/components/HomeFeed';
 import { IconArrowRight } from '@/components/icons';
 import { JsonLd } from '@/components/JsonLd';
 import { Newsletter } from '@/components/Newsletter';
+import Link from '@/i18n/client';
+import { pluralize } from '@/i18n/format';
+import { localizedMetadata } from '@/i18n/seo';
+import { absoluteUrl, getT } from '@/i18n/server';
 import { CATEGORIES, getCategoryBySlug } from '@/lib/categories';
 import { fmtDateLong } from '@/lib/format';
 import { paginate, parsePage } from '@/lib/pagination';
@@ -17,18 +21,25 @@ import {
   getPublishedAuthors,
   getPublishedPosts,
 } from '@/lib/posts';
-import { SITE, SITE_URL } from '@/lib/site';
+import { SITE } from '@/lib/site';
 
 type SearchParams = Promise<{ page?: string; category?: string }>;
 
+export async function generateMetadata(): Promise<Metadata> {
+  const { t, locale } = await getT();
+  return { description: t.seo.siteDescription, ...localizedMetadata(locale, '/') };
+}
+
 export default async function HomePage({ searchParams }: { searchParams: SearchParams }) {
+  const { t, locale } = await getT();
+  const th = t.home;
   const params = await searchParams;
   const activeCat = getCategoryBySlug(params.category ?? '')?.id ?? 'all';
 
   const [featured, counts, authors] = await Promise.all([
-    getFeaturedPost(),
-    getCategoryCounts(),
-    getPublishedAuthors(),
+    getFeaturedPost(locale),
+    getCategoryCounts(locale),
+    getPublishedAuthors(locale),
   ]);
   const totalAll = Object.values(counts).reduce((sum, n) => sum + n, 0);
 
@@ -38,10 +49,10 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
     ...(featured ? { id: { not: featured.id } } : {}),
     ...(activeCat !== 'all' ? { category: activeCat } : {}),
   };
-  const total = await countPublishedPosts(where);
+  const total = await countPublishedPosts(locale, where);
   const pageInfo = paginate(total, parsePage(params.page));
   if (pageInfo.outOfRange) notFound();
-  const posts = await getPublishedPosts(where, { skip: pageInfo.skip, take: pageInfo.take });
+  const posts = await getPublishedPosts(locale, where, { skip: pageInfo.skip, take: pageInfo.take });
 
   return (
     <>
@@ -50,38 +61,37 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           '@context': 'https://schema.org',
           '@type': 'Blog',
           name: `${SITE.name} · ${SITE.brand}`,
-          description: SITE.description,
-          url: SITE_URL,
-          inLanguage: 'es',
+          description: t.seo.siteDescription,
+          url: absoluteUrl('/', locale),
+          inLanguage: locale,
           publisher: { '@type': 'Organization', name: SITE.brand, url: SITE.mainSite },
         }}
       />
       <section className="home-hero">
         <div className="container home-hero__inner">
           <div className="home-hero__kicker">
-            <span>Blog W</span>
+            <span>{th.hero.kicker}</span>
             <span>·</span>
-            <span>Desde Medellín, por Lúmina W</span>
+            <span>{th.hero.from}</span>
           </div>
           <h1 className="home-hero__h">
-            Construimos software. <em>Aquí contamos cómo.</em>
+            {th.hero.title} <em>{th.hero.titleEm}</em>
           </h1>
           <p className="home-hero__sub">
-            IA, diseño y desarrollo de producto desde adentro de Lúmina W. Lo que construimos, lo que rompemos y lo que
-            descubrimos. Sin filtro corporativo.
+            {th.hero.sub}
           </p>
           <div className="home-hero__bottom">
             <div className="home-hero__count">
               {totalAll}
               <small>
-                {totalAll === 1 ? 'post publicado' : 'posts publicados'} · {authors.length}{' '}
-                {authors.length === 1 ? 'autor' : 'autores'}
+                {pluralize(th.hero.postsPublished, totalAll)} · {authors.length}{' '}
+                {pluralize(th.hero.authors, authors.length)}
               </small>
             </div>
             <div className="eyebrow-row" style={{ gap: '8px', flexWrap: 'wrap' }}>
               {CATEGORIES.map((c) => (
                 <Link key={c.id} className="tag tag--ghost" href={`/category/${c.slug}`}>
-                  {c.name}
+                  {t.categories[c.id].name}
                 </Link>
               ))}
             </div>
@@ -99,9 +109,9 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
                 </Link>
                 <div className="featured__copy">
                   <div className="eyebrow-row" style={{ gap: '10px' }}>
-                    <span className="tag tag--solid">Destacado</span>
+                    <span className="tag tag--solid">{th.featured}</span>
                     <span className="meta">
-                      {fmtDateLong(featured.date)} · {featured.readMinutes} min
+                      {fmtDateLong(featured.date, locale)} · {featured.readMinutes} min
                     </span>
                   </div>
                   <h2>
@@ -112,7 +122,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
                     <Byline author={featured.author} size="lg" />
                   </div>
                   <Link className="featured__cta" href={`/posts/${featured.slug}`}>
-                    Leer el artículo <IconArrowRight size={14} stroke={2} />
+                    {th.readArticle} <IconArrowRight size={14} stroke={2} />
                   </Link>
                 </div>
               </div>
@@ -133,8 +143,8 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
           <div className="container">
             <div className="sect-head">
               <div>
-                <h2>Pronto habrá posts aquí.</h2>
-                <p className="sect-head__lead">Vuelve en unos días.</p>
+                <h2>{th.comingSoon}</h2>
+                <p className="sect-head__lead">{th.comeBack}</p>
               </div>
             </div>
           </div>

@@ -1,16 +1,27 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 
 import { deleteUser, reactivateUser, suspendUser } from '@/app/admin/actions';
 import { DeleteUserForm, SuspendForm } from '@/components/AdminForms';
 import { Pagination } from '@/components/Pagination';
+import Link from '@/i18n/client';
+import { isLocale, LOCALE_LABEL } from '@/i18n/config';
+import { fmt, pluralize } from '@/i18n/format';
+import { getT } from '@/i18n/server';
+import { localizedMetadata } from '@/i18n/seo';
 import { isAdminEmail } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { fmtDate, fmtRelative } from '@/lib/format';
 import { paginate, parsePage } from '@/lib/pagination';
 import { requireAdmin } from '@/lib/session';
 
-export const metadata: Metadata = { title: 'Usuarios', robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t, locale } = await getT();
+  return {
+    title: t.admin.meta.usersTitle,
+    robots: { index: false },
+    ...localizedMetadata(locale, '/admin/users'),
+  };
+}
 
 const PER_PAGE = 20;
 
@@ -18,6 +29,8 @@ type SearchParams = Promise<{ q?: string; page?: string }>;
 
 export default async function AdminUsersPage({ searchParams }: { searchParams: SearchParams }) {
   const admin = await requireAdmin();
+  const { t, locale } = await getT();
+  const a = t.admin;
   const params = await searchParams;
   const q = (params.q ?? '').trim().slice(0, 80);
 
@@ -47,6 +60,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
       username: true,
       email: true,
       emailVerified: true,
+      locale: true,
       suspendedAt: true,
       suspendedReason: true,
       createdAt: true,
@@ -59,21 +73,19 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
     <>
       <section className="section-hero">
         <div className="container">
-          <div className="section-hero__kicker">Admin</div>
+          <div className="section-hero__kicker">{a.kicker}</div>
           <h1 className="section-hero__h">
-            <em>Usuarios</em>.
+            <em>{a.meta.usersTitle}</em>.
           </h1>
-          <p className="section-hero__sub">
-            Una cuenta suspendida no puede entrar ni actuar, pero su contenido se queda. Eliminarla borra todo lo suyo.
-          </p>
+          <p className="section-hero__sub">{a.users.sub}</p>
           <div className="section-hero__meta">
             <span>
-              <strong>{total}</strong> {q ? 'coincidencias' : total === 1 ? 'cuenta' : 'cuentas'}
+              <strong>{total}</strong> {q ? a.users.matches : pluralize(a.users.accounts, total)}
             </span>
             <span>
-              <strong>{suspended}</strong> {suspended === 1 ? 'suspendida' : 'suspendidas'}
+              <strong>{suspended}</strong> {pluralize(a.users.suspendedCount, suspended)}
             </span>
-            <Link href="/admin">← Panel de aprobación</Link>
+            <Link href="/admin">{a.users.back}</Link>
           </div>
         </div>
       </section>
@@ -81,27 +93,30 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
       <section className="page-section">
         <div className="container">
           <div className="panel">
-            <form method="get" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
+            <form
+              method="get"
+              style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}
+            >
               <input
                 name="q"
                 className="input"
                 defaultValue={q}
-                placeholder="Buscar por nombre, usuario o correo"
-                aria-label="Buscar usuarios"
+                placeholder={a.users.searchPlaceholder}
+                aria-label={a.users.searchLabel}
                 style={{ flex: 1, minWidth: '220px' }}
               />
               <button type="submit" className="btn-secondary btn-sm">
-                Buscar
+                {a.users.search}
               </button>
               {q && (
                 <Link className="comment__action" href="/admin/users">
-                  Limpiar
+                  {a.users.clear}
                 </Link>
               )}
             </form>
 
             {users.length === 0 ? (
-              <p className="empty">No hay usuarios{q ? ' que coincidan' : ''}.</p>
+              <p className="empty">{q ? a.users.emptyMatching : a.users.empty}</p>
             ) : (
               <div className="item-list">
                 {users.map((u) => {
@@ -115,20 +130,35 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
                         <div className="item__meta">
                           <span>@{u.username}</span>
                           <span>{u.email}</span>
-                          {isAdminAccount && <span className="status status--published">Admin</span>}
+                          {isAdminAccount && (
+                            <span className="status status--published">{a.users.admin}</span>
+                          )}
                           {u.suspendedAt ? (
-                            <span className="status status--rejected">Suspendida</span>
+                            <span className="status status--rejected">{a.users.suspended}</span>
                           ) : !u.emailVerified ? (
-                            <span className="status">Sin verificar</span>
+                            <span className="status">{a.users.unverified}</span>
                           ) : null}
-                          <span>
-                            {u._count.posts} {u._count.posts === 1 ? 'post' : 'posts'} · {u._count.comments}{' '}
-                            {u._count.comments === 1 ? 'comentario' : 'comentarios'}
+                          <span
+                            className="status"
+                            title={fmt(a.users.language, {
+                              language: LOCALE_LABEL[isLocale(u.locale) ? u.locale : 'es'],
+                            })}
+                          >
+                            {(isLocale(u.locale) ? u.locale : 'es').toUpperCase()}
                           </span>
-                          <span title={fmtDate(u.createdAt)}>desde {fmtRelative(u.createdAt, now)}</span>
+                          <span>
+                            {u._count.posts} {pluralize(a.users.posts, u._count.posts)} ·{' '}
+                            {u._count.comments}{' '}
+                            {pluralize(a.users.commentsCount, u._count.comments)}
+                          </span>
+                          <span title={fmtDate(u.createdAt, locale)}>
+                            {fmt(a.users.since, { when: fmtRelative(u.createdAt, locale, now) })}
+                          </span>
                         </div>
                         {u.suspendedAt && u.suspendedReason && (
-                          <p className="item__note">Motivo: {u.suspendedReason}</p>
+                          <p className="item__note">
+                            {fmt(a.users.reason, { reason: u.suspendedReason })}
+                          </p>
                         )}
                       </div>
                       {!isAdminAccount && (
@@ -136,13 +166,16 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
                           {u.suspendedAt ? (
                             <form action={reactivateUser.bind(null, u.id)}>
                               <button type="submit" className="btn-secondary btn-sm">
-                                Reactivar
+                                {a.users.reactivate}
                               </button>
                             </form>
                           ) : (
                             <SuspendForm action={suspendUser.bind(null, u.id)} />
                           )}
-                          <DeleteUserForm action={deleteUser.bind(null, u.id)} username={u.username} />
+                          <DeleteUserForm
+                            action={deleteUser.bind(null, u.id)}
+                            username={u.username}
+                          />
                         </div>
                       )}
                     </div>
@@ -150,7 +183,12 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
                 })}
               </div>
             )}
-            <Pagination basePath="/admin/users" params={{ q: q || undefined }} page={page} totalPages={totalPages} />
+            <Pagination
+              basePath="/admin/users"
+              params={{ q: q || undefined }}
+              page={page}
+              totalPages={totalPages}
+            />
           </div>
         </div>
       </section>

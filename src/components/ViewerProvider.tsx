@@ -1,7 +1,9 @@
 'use client';
 
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+
+import { useLocalizedRouter } from '@/i18n/client';
 
 type ViewerState = {
   loggedIn: boolean;
@@ -26,7 +28,7 @@ type Props = {
 };
 
 export function ViewerProvider({ userId, isAdmin, bookmarks, likes, children }: Props) {
-  const router = useRouter();
+  const router = useLocalizedRouter();
   const pathname = usePathname();
   const [bookmarkSet, setBookmarkSet] = useState(() => new Set(bookmarks));
   const [likeSet, setLikeSet] = useState(() => new Set(likes));

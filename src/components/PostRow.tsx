@@ -1,14 +1,15 @@
 'use client';
 
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-
 import { CoverArt } from '@/components/CoverArt';
+import Link, { useLocale, useLocalizedRouter, useT } from '@/i18n/client';
+import { fmt, pluralize } from '@/i18n/format';
 import { fmtDate } from '@/lib/format';
 import type { PostSummary } from '@/lib/posts';
 
 export function PostRow({ post }: { post: PostSummary }) {
-  const router = useRouter();
+  const router = useLocalizedRouter();
+  const locale = useLocale();
+  const t = useT().home.card;
   const href = `/posts/${post.slug}`;
   return (
     <article className="post-row" onClick={() => router.push(href)}>
@@ -25,9 +26,10 @@ export function PostRow({ post }: { post: PostSummary }) {
         <p className="post-row__excerpt">{post.excerpt}</p>
       </div>
       <div className="post-row__meta">
-        {fmtDate(post.date)}
+        {fmtDate(post.date, locale)}
         <br />
-        {post.readMinutes} min · {post.comments} {post.comments === 1 ? 'comentario' : 'comentarios'}
+        {fmt(t.readMin, { n: post.readMinutes })} · {post.comments}{' '}
+        {pluralize(t.comments, post.comments)}
       </div>
     </article>
   );

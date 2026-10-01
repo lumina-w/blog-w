@@ -1,21 +1,17 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 
 import { IconGrid, IconList } from '@/components/icons';
 import { Pagination } from '@/components/Pagination';
 import { PostCard } from '@/components/PostCard';
 import { PostRow } from '@/components/PostRow';
+import Link, { useT } from '@/i18n/client';
 import type { CategorySort } from '@/lib/categories';
 import { pageHref } from '@/lib/pagination';
 import type { PostSummary } from '@/lib/posts';
 
-const SORT_LABELS: { id: CategorySort; label: string }[] = [
-  { id: 'recent', label: 'Recientes' },
-  { id: 'popular', label: 'Más leídos' },
-  { id: 'long-read', label: 'Lectura larga' },
-];
+const SORTS: CategorySort[] = ['recent', 'popular', 'long-read'];
 
 type Props = {
   /** Posts de la página actual, ya ordenados por el server. */
@@ -28,28 +24,29 @@ type Props = {
 
 /** El orden y la página viven en la URL (links); la vista grid/lista es solo presentación. */
 export function CategoryFeed({ posts, basePath, sort, page, totalPages }: Props) {
+  const t = useT().home;
   const [view, setView] = useState<'grid' | 'list'>('grid');
 
   return (
     <>
       <div className="filterbar">
         <div className="container filterbar__inner">
-          <span className="filterbar__label">Ordenar</span>
-          {SORT_LABELS.map((s) => (
+          <span className="filterbar__label">{t.category.sortLabel}</span>
+          {SORTS.map((id) => (
             <Link
-              key={s.id}
-              className={`chip ${sort === s.id ? 'active' : ''}`}
-              href={pageHref(basePath, { sort: s.id === 'recent' ? undefined : s.id }, 1)}
-              aria-current={sort === s.id ? 'true' : undefined}
+              key={id}
+              className={`chip ${sort === id ? 'active' : ''}`}
+              href={pageHref(basePath, { sort: id === 'recent' ? undefined : id }, 1)}
+              aria-current={sort === id ? 'true' : undefined}
             >
-              {s.label}
+              {t.category.sort[id]}
             </Link>
           ))}
           <div className="filterbar__right">
             <button
               className={`chip ${view === 'grid' ? 'active' : ''}`}
               onClick={() => setView('grid')}
-              aria-label="Vista grid"
+              aria-label={t.category.viewGrid}
               aria-pressed={view === 'grid'}
             >
               <IconGrid size={14} />
@@ -57,7 +54,7 @@ export function CategoryFeed({ posts, basePath, sort, page, totalPages }: Props)
             <button
               className={`chip ${view === 'list' ? 'active' : ''}`}
               onClick={() => setView('list')}
-              aria-label="Vista lista"
+              aria-label={t.category.viewList}
               aria-pressed={view === 'list'}
             >
               <IconList size={14} />
@@ -69,7 +66,7 @@ export function CategoryFeed({ posts, basePath, sort, page, totalPages }: Props)
       <section className="section">
         <div className="container">
           {posts.length === 0 ? (
-            <p className="empty">Todavía no hay posts en esta categoría.</p>
+            <p className="empty">{t.feed.empty}</p>
           ) : view === 'grid' ? (
             <div className="grid">
               {posts.map((p) => (

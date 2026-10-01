@@ -30,7 +30,7 @@ Blog oficial de [Lúmina W](https://luminaw.co), studio de software en Medellín
 cp .env.local.example .env.local   # completar con las credenciales reales
 npm install
 npx prisma migrate dev             # aplica el schema a tu base local
-npx prisma db seed                 # migra los 3 posts del sitio anterior (necesita ADMIN_EMAIL)
+node prisma/import-posts.mjs       # importa los posts de content/posts (necesita ADMIN_EMAIL)
 npm run dev
 npm test                           # tests unitarios (vitest)
 ```
@@ -50,7 +50,7 @@ sacar cada valor. Resumen:
 | Variable | Para qué |
 |---|---|
 | `DATABASE_URL` | Conexión pooled a Postgres (Supabase, puerto 6543), la usa la app |
-| `DIRECT_URL` | Conexión directa (puerto 5432), la usan las migraciones y el seed |
+| `DIRECT_URL` | Conexión directa (puerto 5432), la usan las migraciones |
 | `NEXTAUTH_SECRET`, `NEXTAUTH_URL` | Firma de sesión de NextAuth y URL base de los links en correos |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth de Google |
 | `GITHUB_ID`, `GITHUB_SECRET` | OAuth de GitHub |
@@ -59,13 +59,15 @@ sacar cada valor. Resumen:
 | `BREVO_API_KEY` | Correos transaccionales y newsletter |
 | `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Remitente de los correos del servicio: verificación, restablecer contraseña y avisos (dominio verificado en Brevo) |
 | `BREVO_NEWSLETTER_SENDER_EMAIL`, `BREVO_NEWSLETTER_SENDER_NAME` | Opcional: remitente propio de la newsletter (la prueba y la campaña). Cada uno cae al remitente general si no se define |
-| `BREVO_NEWSLETTER_LIST_ID` | Lista de Brevo donde caen las suscripciones y a la que se envía la newsletter |
-| `MODERATION_BLOCKED_TERMS`, `MODERATION_MAX_LINKS` | Reglas de la moderación automática de comentarios (por defecto `spam,scam` y 2 enlaces) |
-| `NEXT_PUBLIC_VERCEL_ANALYTICS` | `true` carga Vercel Web Analytics |
+| `BREVO_NEWSLETTER_LIST_ID`, `BREVO_NEWSLETTER_LIST_ID_EN` | Listas de Brevo por idioma (español e inglés): donde caen las suscripciones desde cada versión del sitio y a las que se envía la newsletter de un post según su idioma |
+| `ANTHROPIC_API_KEY`, `TRANSLATION_MODEL` | Traducción automática de posts (español e inglés) con la API de Anthropic. Sin la clave se omite. El modelo es opcional (por defecto `claude-sonnet-5-5`) |
+| `MODERATION_BLOCKED_TERMS`, `MODERATION_MAX_LINKS` | Reglas de la moderación automática de comentarios (por defecto `spam,scam,estafa`, que cubre inglés y español, y 2 enlaces) |
+| `NEXT_PUBLIC_VERCEL_ANALYTICS` | `true` carga Vercel Web Analytics (sin cookies) |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Id de medición de Google Analytics 4 (`G-...`). Solo se carga si la persona acepta las cookies; sin el id no hay GA4 ni aviso. Usa la misma propiedad que luminaw.co. Ver [Analítica](#analítica) |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` | Storage de imágenes (ver [Imágenes](#imágenes)). Sin ellas la subida responde "no disponible" y el editor sigue aceptando URLs |
 
 Un proveedor OAuth sin sus dos variables simplemente no aparece en el login.
-La newsletter sin `BREVO_NEWSLETTER_LIST_ID` responde "todavía no está
+La newsletter de un idioma sin su lista (`BREVO_NEWSLETTER_LIST_ID` en español, `BREVO_NEWSLETTER_LIST_ID_EN` en inglés) responde "todavía no está
 disponible", y en `/admin` el panel de envío avisa que falta configurarla.
 
 **Si conectás Supabase vía el marketplace nativo de Vercel**, esa integración
@@ -254,27 +256,46 @@ pantallas muestran "Demasiados intentos. Vuelve a intentarlo en N minutos."
 La IP sale de `x-forwarded-for`, que en Vercel pone la plataforma. Si la base
 falla, el limitador deja pasar y registra el error.
 
-## Contenido migrado
+## Contenido en archivos
 
-Los 3 posts del sitio anterior en Astro viven en `prisma/seed/posts/*.md` y
-`prisma/seed.mjs` los carga en la base con la autora de `ADMIN_EMAIL` (si esa
-cuenta no existe, la crea sin contraseña: entra por OAuth o con "Olvidé mi
-contraseña"). El seed solo actúa con la tabla `Post` vacía, así que en la
-práctica corre una vez y nunca pisa ediciones. Las URLs viejas (`/welcome`,
-`/terracore`, `/forgotten-portal-pentesting-dockerlabs`) redirigen a
-`/posts/<slug>`.
+Los posts pueden vivir como Markdown en `content/posts/<idioma>/*.md` (un
+archivo por idioma, formato en `docs/CONTENT.md`). `prisma/import-posts.mjs` los
+sincroniza con la base en el deploy de producción con la autora de `ADMIN_EMAIL`
+(si esa cuenta no existe, la crea sin contraseña: entra por OAuth o con "Olvidé
+mi contraseña"). El archivo manda: una edición hecha en el blog sobre un post
+importado se sobrescribe en el siguiente deploy. Los 3 posts del sitio anterior
+en Astro viven ahí y sus URLs viejas (`/welcome`, `/terracore`,
+`/forgotten-portal-pentesting-dockerlabs`) redirigen a la versión en español.
 
-Los posts migrados no tienen portada: se muestra el arte geométrico del diseño.
-El campo "Portada" del editor acepta una imagen subida (ver
-[Imágenes](#imágenes)), una URL `https://` o una ruta `/images/...`.
+## Idiomas
+
+El blog va en español (rutas sin prefijo) y en inglés (`/en/...`), con las rutas
+traducidas y un post por idioma enlazado a su traducción. Cómo funciona el
+enrutado, los textos, el SEO y la traducción automática está en `docs/I18N.md`.
+
+## Analítica
+
+- **Vercel Web Analytics** (`NEXT_PUBLIC_VERCEL_ANALYTICS=true`): visitas básicas, sin cookies ni consentimiento.
+- **Google Analytics 4** (`NEXT_PUBLIC_GA_MEASUREMENT_ID`): solo después de que la persona acepta el aviso de cookies
+  (`CookieConsent`, decisión en `localStorage` con la clave `blog_cookies`; el enlace "Cookies" del footer la reabre).
+  Mismo patrón que las landings. `src/lib/analytics.ts` carga `gtag.js`, y `CookieConsent` manda un `page_view` por
+  ruta con el parámetro `content_language` (`es` o `en`).
+- **Eventos:** `product_cta_click` (botones de `/productos`), `product_link_click` (footer), `newsletter_signup` y
+  `language_switch`.
+- **Atribución hacia los productos:** los enlaces a luminaw.co, TerraCore y OKroot llevan `utm_source=blog`,
+  `utm_medium=referral`, `utm_campaign` (`blog_products`, `blog_footer`, `blog_nav`) y `utm_content` (el producto). Así
+  las landings saben que la visita viene del blog, con o sin GA4 en el blog.
+- **Entre dominios:** `linker.domains` cubre luminaw.co, terracoreapp.co y okroot.co. Esos sitios deben aceptar el
+  parámetro `_gl` (misma propiedad y `linker` configurado) para unir la sesión. blog.luminaw.co y luminaw.co ya
+  comparten la cookie `_ga` por ser el mismo dominio.
 
 ## Legal
 
 `/privacy` (política de privacidad, bajo la Ley 1581 de 2012 de Colombia) y
 `/terms` (términos y condiciones). Se enlazan desde el footer, el registro y
-los botones de OAuth. El texto vive en `src/app/privacy/page.tsx` y
-`src/app/terms/page.tsx`; la fecha de "última actualización" está en
-`src/components/LegalPage.tsx` (`LEGAL_UPDATED`) y hay que cambiarla cuando el
+los botones de OAuth. El texto vive en `src/i18n/messages/{es,en}/legal.ts` (lo
+muestran `src/app/privacy/page.tsx` y `src/app/terms/page.tsx`); la fecha de
+"última actualización" (`updated`) hay que cambiarla en los dos idiomas cuando el
 texto cambie.
 
 ## Paginación
@@ -299,7 +320,7 @@ solo la primera página. Una página fuera de rango responde 404. `GET
 | `npx prisma generate` | Regenera el cliente de Prisma tras tocar `schema.prisma` |
 | `npx prisma migrate dev --name <descripcion>` | Crea y aplica una migración en dev |
 | `npx prisma migrate deploy` | Aplica migraciones existentes sin crear una nueva |
-| `npx prisma db seed` | Migra los posts de `prisma/seed/posts` si la tabla está vacía |
+| `node prisma/import-posts.mjs` | Sincroniza `content/posts` con la base (necesita `DATABASE_URL` y `ADMIN_EMAIL`) |
 
 Los tests del limitador contra Postgres solo corren con
 `TEST_DATABASE_URL=postgresql://... npm test` (base con las migraciones
@@ -307,7 +328,7 @@ aplicadas); sin esa variable se omiten, y en CI también.
 
 Vercel no usa `npm run build` para este proyecto: usa `vercel-build`. En
 producción (`VERCEL_ENV=production`, el deploy de `main`) corre
-`prisma migrate deploy`, el seed y después `next build`; en los previews solo
+`prisma migrate deploy`, el importador de posts y después `next build`; en los previews solo
 compila, sin tocar ninguna base.
 
 ## Estructura
@@ -329,6 +350,7 @@ src/
 │   ├── feed.xml/                # feed RSS
 │   ├── sitemap.ts, robots.ts    # sitemap.xml y robots.txt dinámicos
 │   └── api/                     # API routes
+├── i18n/                        # idiomas: rutas, middleware helpers, textos es/en
 ├── components/                  # Nav, Footer, PostCard, CoverArt, MarkdownBody, article/*, auth/*
 ├── lib/                         # auth, session, posts, categories, brevo, tokens, password...
 └── styles/globals.css           # tokens y estilos del design system
@@ -336,8 +358,10 @@ src/
 prisma/
 ├── schema.prisma
 ├── migrations/                  # historial (no se editan a mano)
-├── seed.mjs                     # migración de los posts de Astro
-└── seed/posts/                  # los 3 posts en Markdown
+├── import-posts.mjs             # sincroniza content/posts con la base (deploy de producción)
+└── post-file.mjs                # parseo y validación de esos archivos
+
+content/posts/{es,en}/           # posts en Markdown, uno por idioma
 
 public/
 ├── brand/                       # logo (logo-mark.png es el del design system), favicon

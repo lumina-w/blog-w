@@ -1,18 +1,27 @@
 'use client';
 
-import { startTransition, useActionState, useRef, useState } from 'react';
+import { startTransition, useActionState, useRef, useState, useTransition } from 'react';
 
-import { createInvitationAction, sendNewsletterAction } from '@/app/admin/actions';
+import {
+  createInvitationAction,
+  retranslatePostAction,
+  sendNewsletterAction,
+} from '@/app/admin/actions';
 import type { FormState } from '@/app/auth/actions';
 import { FormNotice } from '@/components/auth/FormNotice';
 import { useFormAction } from '@/components/useFormAction';
+import { useLocale, useT } from '@/i18n/client';
+import type { Locale } from '@/i18n/config';
+import { fmt } from '@/i18n/format';
+import { fmtDate } from '@/lib/format';
 
 export function RejectForm({ action }: { action: (formData: FormData) => Promise<void> }) {
+  const t = useT().admin;
   const [open, setOpen] = useState(false);
   if (!open) {
     return (
       <button type="button" className="btn-secondary btn-sm" onClick={() => setOpen(true)}>
-        Devolver
+        {t.reject.open}
       </button>
     );
   }
@@ -22,15 +31,15 @@ export function RejectForm({ action }: { action: (formData: FormData) => Promise
         name="note"
         className="input"
         rows={3}
-        placeholder="Qué debe ajustar el autor (opcional, se lo mostramos en su notificación)."
+        placeholder={t.reject.placeholder}
         maxLength={1000}
       />
       <div className="form-actions">
         <button type="submit" className="btn-secondary btn-sm">
-          Devolver al autor
+          {t.reject.submit}
         </button>
         <button type="button" className="comment__action" onClick={() => setOpen(false)}>
-          Cancelar
+          {t.reject.cancel}
         </button>
       </div>
     </form>
@@ -38,6 +47,7 @@ export function RejectForm({ action }: { action: (formData: FormData) => Promise
 }
 
 export function InvitationForm() {
+  const t = useT().admin.invitations;
   const [state, onSubmit, pending] = useFormAction(createInvitationAction);
   const [copied, setCopied] = useState(false);
 
@@ -46,7 +56,7 @@ export function InvitationForm() {
       <FormNotice error={state.error} />
       {state.ok && state.message && (
         <div className="notice">
-          Invitación para {state.email}. Copia el link ahora: no se vuelve a mostrar.
+          {fmt(t.createdFor, { email: state.email ?? '' })}
           <div style={{ display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
             <input
               className="input input--mono"
@@ -62,14 +72,14 @@ export function InvitationForm() {
                 setCopied(true);
               }}
             >
-              {copied ? 'Copiado' : 'Copiar'}
+              {copied ? t.copied : t.copy}
             </button>
           </div>
         </div>
       )}
       <div className="field">
         <label className="field__label" htmlFor="invite-email">
-          Correo de la persona invitada
+          {t.emailLabel}
         </label>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <input
@@ -80,22 +90,28 @@ export function InvitationForm() {
             required
             style={{ flex: 1, minWidth: '220px' }}
           />
-          <button type="submit" className="btn-primary btn-sm" disabled={pending} onClick={() => setCopied(false)}>
-            Generar link
+          <button
+            type="submit"
+            className="btn-primary btn-sm"
+            disabled={pending}
+            onClick={() => setCopied(false)}
+          >
+            {t.generate}
           </button>
         </div>
-        <span className="field__hint">El link vence en 7 días y solo precarga el correo en el registro.</span>
+        <span className="field__hint">{t.hint}</span>
       </div>
     </form>
   );
 }
 
 export function SuspendForm({ action }: { action: (formData: FormData) => Promise<void> }) {
+  const t = useT().admin.users;
   const [open, setOpen] = useState(false);
   if (!open) {
     return (
       <button type="button" className="btn-secondary btn-sm" onClick={() => setOpen(true)}>
-        Suspender
+        {t.suspend}
       </button>
     );
   }
@@ -105,15 +121,15 @@ export function SuspendForm({ action }: { action: (formData: FormData) => Promis
         name="reason"
         className="input"
         maxLength={300}
-        placeholder="Motivo (opcional, solo lo ves tú)"
-        aria-label="Motivo de la suspensión"
+        placeholder={t.suspendReasonPlaceholder}
+        aria-label={t.suspendReasonLabel}
       />
       <div className="form-actions">
         <button type="submit" className="btn-secondary btn-sm">
-          Confirmar suspensión
+          {t.suspendConfirm}
         </button>
         <button type="button" className="comment__action" onClick={() => setOpen(false)}>
-          Cancelar
+          {t.cancel}
         </button>
       </div>
     </form>
@@ -127,20 +143,25 @@ export function DeleteUserForm({
   action: (formData: FormData) => Promise<void>;
   username: string;
 }) {
+  const t = useT().admin.users;
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState('');
   if (!open) {
     return (
       <button type="button" className="comment__action" onClick={() => setOpen(true)}>
-        Eliminar
+        {t.delete}
       </button>
     );
   }
   return (
     <form action={action} className="form-grid" style={{ width: '100%', gap: '8px' }}>
       <p className="item__note" style={{ marginTop: 0 }}>
-        Se borran la cuenta y todo lo suyo: posts, comentarios, likes, guardados e imágenes. No se puede deshacer.
-        Escribe <strong>{username}</strong> para confirmar.
+        {t.deleteWarning.split('{username}').map((part, i, parts) => (
+          <span key={i}>
+            {part}
+            {i < parts.length - 1 && <strong>{username}</strong>}
+          </span>
+        ))}
       </p>
       <input
         name="confirm"
@@ -148,23 +169,29 @@ export function DeleteUserForm({
         value={confirm}
         onChange={(e) => setConfirm(e.target.value)}
         autoComplete="off"
-        aria-label="Escribe el usuario para confirmar"
+        aria-label={t.deleteLabel}
       />
       <div className="form-actions">
-        <button type="submit" className="btn-secondary btn-sm" disabled={confirm.trim().replace(/^@/, '') !== username}>
-          Eliminar cuenta
+        <button
+          type="submit"
+          className="btn-secondary btn-sm"
+          disabled={confirm.trim().replace(/^@/, '') !== username}
+        >
+          {t.deleteConfirm}
         </button>
         <button type="button" className="comment__action" onClick={() => setOpen(false)}>
-          Cancelar
+          {t.cancel}
         </button>
       </div>
     </form>
   );
 }
 
-type NewsletterPostOption = { id: string; title: string; sentAt: string | null };
+type NewsletterPostOption = { id: string; title: string; lang: Locale; sentAt: string | null };
 
 export function NewsletterForm({ posts }: { posts: NewsletterPostOption[] }) {
+  const t = useT().admin.newsletter;
+  const locale = useLocale();
   const formRef = useRef<HTMLFormElement>(null);
   const [state, dispatch, pending] = useActionState<FormState, FormData>(sendNewsletterAction, {});
   const [postId, setPostId] = useState(posts[0]?.id ?? '');
@@ -180,11 +207,16 @@ export function NewsletterForm({ posts }: { posts: NewsletterPostOption[] }) {
   }
 
   return (
-    <form ref={formRef} className="form-grid" onSubmit={(e) => e.preventDefault()} style={{ gap: '12px' }}>
+    <form
+      ref={formRef}
+      className="form-grid"
+      onSubmit={(e) => e.preventDefault()}
+      style={{ gap: '12px' }}
+    >
       <FormNotice error={state.error} message={state.message} />
       <div className="field">
         <label className="field__label" htmlFor="newsletter-post">
-          Post
+          {t.post}
         </label>
         <select
           id="newsletter-post"
@@ -198,25 +230,23 @@ export function NewsletterForm({ posts }: { posts: NewsletterPostOption[] }) {
         >
           {posts.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.title}
-              {p.sentAt ? ' (ya enviado)' : ''}
+              [{p.lang.toUpperCase()}] {p.title}
+              {p.sentAt ? t.alreadySentTag : ''}
             </option>
           ))}
         </select>
       </div>
       <div className="field">
         <label className="field__label" htmlFor="newsletter-note">
-          Nota de apertura (opcional)
+          {t.note}
         </label>
         <textarea id="newsletter-note" name="note" className="input" rows={3} maxLength={600} />
-        <span className="field__hint">
-          Va arriba del post. El correo lleva el título, el resumen, la portada y el link de baja.
-        </span>
+        <span className="field__hint">{t.noteHint}</span>
       </div>
       {selected?.sentAt && (
         <label style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13.5px' }}>
-          <input type="checkbox" name="resend" /> Enviar de nuevo (ya se envió el{' '}
-          {new Date(selected.sentAt).toLocaleDateString('es-CO')})
+          <input type="checkbox" name="resend" />{' '}
+          {fmt(t.resend, { date: fmtDate(selected.sentAt, locale) })}
         </label>
       )}
       <div className="form-actions">
@@ -226,15 +256,20 @@ export function NewsletterForm({ posts }: { posts: NewsletterPostOption[] }) {
           disabled={pending || !postId}
           onClick={() => submit('test')}
         >
-          Enviarme una prueba
+          {t.test}
         </button>
         {confirming ? (
           <>
-            <button type="button" className="btn-primary btn-sm" disabled={pending} onClick={() => submit('send')}>
-              Sí, enviar a toda la lista
+            <button
+              type="button"
+              className="btn-primary btn-sm"
+              disabled={pending}
+              onClick={() => submit('send')}
+            >
+              {t.confirmSend}
             </button>
             <button type="button" className="comment__action" onClick={() => setConfirming(false)}>
-              Cancelar
+              {t.cancel}
             </button>
           </>
         ) : (
@@ -244,10 +279,45 @@ export function NewsletterForm({ posts }: { posts: NewsletterPostOption[] }) {
             disabled={pending || !postId}
             onClick={() => setConfirming(true)}
           >
-            Enviar a la lista
+            {t.send}
           </button>
         )}
       </div>
     </form>
+  );
+}
+
+/** Traduce (o vuelve a traducir) un post original publicado y muestra el resultado junto al botón. */
+export function RetranslateButton({
+  postId,
+  hasTranslation,
+}: {
+  postId: string;
+  hasTranslation: boolean;
+}) {
+  const t = useT().admin.translation;
+  const [pending, startRetranslate] = useTransition();
+  const [result, setResult] = useState<FormState | null>(null);
+
+  return (
+    <>
+      <button
+        type="button"
+        className="btn-secondary btn-sm"
+        disabled={pending}
+        onClick={() =>
+          startRetranslate(async () => {
+            setResult(await retranslatePostAction(postId));
+          })
+        }
+      >
+        {pending ? t.working : hasTranslation ? t.retranslate : t.translate}
+      </button>
+      {result && !pending && (
+        <span className="field__hint" role={result.error ? 'alert' : 'status'}>
+          {result.error ?? result.message}
+        </span>
+      )}
+    </>
   );
 }

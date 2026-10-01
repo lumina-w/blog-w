@@ -7,6 +7,7 @@ import GoogleProvider from 'next-auth/providers/google';
 import LinkedInProvider from 'next-auth/providers/linkedin';
 import type { OAuthConfig } from 'next-auth/providers/oauth';
 
+import { getLocale } from '@/i18n/server';
 import { db } from '@/lib/db';
 import { githubProfileUrl, withLinkIfEmpty } from '@/lib/oauth-profile';
 import { verifyPassword } from '@/lib/password';
@@ -50,6 +51,7 @@ const adapter: Adapter = {
         // Solo se llega acá después de `signIn`, que exige email verificado
         // por el proveedor.
         emailVerified: new Date(),
+        locale: await getLocale(),
       },
     });
     return { ...user, image: user.avatar } as AdapterUser;
@@ -168,8 +170,8 @@ export const authOptions: NextAuthOptions = {
       id: 'credentials',
       name: 'Email',
       credentials: {
-        email: { label: 'Correo', type: 'email' },
-        password: { label: 'Contraseña', type: 'password' },
+        email: { label: 'Email', type: 'email' },
+        password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials, req) {
         const email = normalizeEmail(credentials?.email ?? '');

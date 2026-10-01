@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react';
 
 import { IconHash } from '@/components/icons';
+import { useT } from '@/i18n/client';
 import type { TocItem } from '@/lib/markdown';
 
 export function Toc({ items }: { items: TocItem[] }) {
+  const t = useT().post.article;
   const [activeId, setActiveId] = useState<string | null>(null);
 
   // Scrollspy: el primer encabezado visible en la franja superior.
@@ -30,26 +32,26 @@ export function Toc({ items }: { items: TocItem[] }) {
   if (items.length === 0) return null;
 
   return (
-    <nav className="toc" aria-label="En este post">
+    <nav className="toc" aria-label={t.tocLabel}>
       <div className="toc__label">
-        <IconHash size={12} stroke={2} /> En este post
+        <IconHash size={12} stroke={2} /> {t.tocLabel}
       </div>
       <ul>
-        {items.map((t) => (
-          <li key={t.id}>
+        {items.map((item) => (
+          <li key={item.id}>
             <a
-              href={`#${t.id}`}
-              className={`${t.level === 3 ? 'lvl-3' : ''} ${activeId === t.id ? 'active' : ''}`}
+              href={`#${item.id}`}
+              className={`${item.level === 3 ? 'lvl-3' : ''} ${activeId === item.id ? 'active' : ''}`}
               onClick={(e) => {
                 e.preventDefault();
-                const el = document.getElementById(t.id);
+                const el = document.getElementById(item.id);
                 if (el) {
                   window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 80, behavior: 'smooth' });
-                  history.replaceState(null, '', `#${t.id}`);
+                  history.replaceState(null, '', `#${item.id}`);
                 }
               }}
             >
-              {t.text}
+              {item.text}
             </a>
           </li>
         ))}

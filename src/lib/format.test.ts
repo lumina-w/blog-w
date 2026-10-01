@@ -10,6 +10,12 @@ describe('dates use Colombia time', () => {
     expect(fmtDateLong(iso)).toBe('29 de abril, 2026');
   });
 
+  it('formats dates in English', () => {
+    const iso = '2026-04-30T03:00:00.000Z';
+    expect(fmtDate(iso, 'en')).toBe('Apr 29, 26');
+    expect(fmtDateLong(iso, 'en')).toBe('April 29, 2026');
+  });
+
   it('gets the year in Colombia time', () => {
     expect(yearOf('2027-01-01T03:00:00.000Z')).toBe(2026);
   });
@@ -18,10 +24,15 @@ describe('dates use Colombia time', () => {
 describe('fmtRelative', () => {
   const now = new Date('2026-09-29T12:00:00.000Z');
   it('formats recent and older times in Spanish', () => {
-    expect(fmtRelative('2026-09-29T11:59:40.000Z', now)).toBe('ahora');
-    expect(fmtRelative('2026-09-29T11:30:00.000Z', now)).toBe('hace 30 minutos');
-    expect(fmtRelative('2026-09-29T09:00:00.000Z', now)).toBe('hace 3 horas');
-    expect(fmtRelative('2026-09-27T12:00:00.000Z', now)).toBe('hace 2 días');
+    expect(fmtRelative('2026-09-29T11:59:40.000Z', 'es', now)).toBe('ahora');
+    expect(fmtRelative('2026-09-29T11:30:00.000Z', 'es', now)).toBe('hace 30 minutos');
+    expect(fmtRelative('2026-09-29T09:00:00.000Z', 'es', now)).toBe('hace 3 horas');
+    expect(fmtRelative('2026-09-27T12:00:00.000Z', 'es', now)).toBe('hace 2 días');
+  });
+
+  it('formats in English', () => {
+    expect(fmtRelative('2026-09-29T11:59:40.000Z', 'en', now)).toBe('now');
+    expect(fmtRelative('2026-09-27T12:00:00.000Z', 'en', now)).toBe('2 days ago');
   });
 });
 
