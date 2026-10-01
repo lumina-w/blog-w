@@ -39,4 +39,3 @@ jobs:
         Bash(npx prisma generate)
       context_files: |
         DESIGN.md
-        CHECKPOINT.md
