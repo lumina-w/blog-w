@@ -1,14 +1,16 @@
 'use client';
 
 import { signOut } from 'next-auth/react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { changePasswordAction, sendPasswordCodeAction, updateProfileAction } from '@/app/me/actions';
 import { LOCALES, LOCALE_LABEL, type Locale } from '@/i18n/config';
 import { useLocalizePath, useT } from '@/i18n/client';
+import { useToast } from '@/components/article/Toast';
 import { Avatar } from '@/components/Avatar';
 import { FormNotice } from '@/components/auth/FormNotice';
 import { ImageUpload } from '@/components/ImageUpload';
+import { Select } from '@/components/Select';
 import { useFormAction } from '@/components/useFormAction';
 
 type Profile = {
@@ -27,9 +29,40 @@ export function ProfileForm({ profile }: { profile: Profile }) {
   const [avatar, setAvatar] = useState(profile.avatar ?? '');
   const [uploadError, setUploadError] = useState('');
   const [uploaded, setUploaded] = useState(false);
+  const [locale, setLocale] = useState<Locale>(profile.locale);
+  const formRef = useRef<HTMLFormElement>(null);
+  const baseline = useRef<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const { show, toast } = useToast();
+
+  const snapshot = useCallback(() => {
+    if (!formRef.current) return '';
+    return JSON.stringify([...new FormData(formRef.current).entries()].map(([k, v]) => [k, typeof v === 'string' ? v : '']));
+  }, []);
+  const recompute = useCallback(() => {
+    if (baseline.current !== null) setDirty(snapshot() !== baseline.current);
+  }, [snapshot]);
+
+  // Valores guardados: el botón solo se activa cuando algo cambia respecto a ellos.
+  useEffect(() => {
+    baseline.current = snapshot();
+  }, [snapshot]);
+  // La foto y el idioma viajan en inputs ocultos: se revisan al re-renderizar.
+  useEffect(recompute, [avatar, locale, recompute]);
+
+  // Al guardarse con éxito, esos valores pasan a ser los guardados y se avisa.
+  useEffect(() => {
+    if (!state.ok) return;
+    baseline.current = snapshot();
+    setDirty(false);
+    if (state.message) show(state.message);
+  }, [state, snapshot, show]);
+
   return (
     <form
+      ref={formRef}
       className="panel form-grid"
+      onInput={recompute}
       onSubmit={(e) => {
         setUploaded(false);
         onSubmit(e);
@@ -140,20 +173,21 @@ export function ProfileForm({ profile }: { profile: Profile }) {
         <label className="field__label" htmlFor="locale">
           {t.language}
         </label>
-        <select id="locale" name="locale" className="input" defaultValue={profile.locale}>
-          {LOCALES.map((l) => (
-            <option key={l} value={l}>
-              {LOCALE_LABEL[l]}
-            </option>
-          ))}
-        </select>
+        <Select
+          id="locale"
+          name="locale"
+          value={locale}
+          onChange={(v) => setLocale(v as Locale)}
+          options={LOCALES.map((l) => ({ value: l, label: LOCALE_LABEL[l] }))}
+        />
         <span className="field__hint">{t.languageHint}</span>
       </div>
       <div className="form-actions">
-        <button type="submit" className="btn-primary" disabled={pending}>
+        <button type="submit" className="btn-primary" disabled={pending || !dirty}>
           {pending ? t.saving : t.save}
         </button>
       </div>
+      {toast}
     </form>
   );
 }

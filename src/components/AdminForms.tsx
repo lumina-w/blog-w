@@ -9,6 +9,7 @@ import {
 } from '@/app/admin/actions';
 import type { FormState } from '@/app/auth/actions';
 import { FormNotice } from '@/components/auth/FormNotice';
+import { Select } from '@/components/Select';
 import { useFormAction } from '@/components/useFormAction';
 import { useLocale, useT } from '@/i18n/client';
 import type { Locale } from '@/i18n/config';
@@ -218,23 +219,19 @@ export function NewsletterForm({ posts }: { posts: NewsletterPostOption[] }) {
         <label className="field__label" htmlFor="newsletter-post">
           {t.post}
         </label>
-        <select
+        <Select
           id="newsletter-post"
           name="postId"
-          className="input"
           value={postId}
-          onChange={(e) => {
-            setPostId(e.target.value);
+          onChange={(v) => {
+            setPostId(v);
             setConfirming(false);
           }}
-        >
-          {posts.map((p) => (
-            <option key={p.id} value={p.id}>
-              [{p.lang.toUpperCase()}] {p.title}
-              {p.sentAt ? t.alreadySentTag : ''}
-            </option>
-          ))}
-        </select>
+          options={posts.map((p) => ({
+            value: p.id,
+            label: `[${p.lang.toUpperCase()}] ${p.title}${p.sentAt ? t.alreadySentTag : ''}`,
+          }))}
+        />
       </div>
       <div className="field">
         <label className="field__label" htmlFor="newsletter-note">
