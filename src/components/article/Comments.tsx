@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Avatar } from '@/components/Avatar';
 import { IconArrowRight } from '@/components/icons';
 import { CommentMarkdown } from '@/components/CommentMarkdown';
+import { useConfirm } from '@/components/ConfirmDialog';
 import { useViewer } from '@/components/ViewerProvider';
 import Link, { useLocale, useT } from '@/i18n/client';
 import { pluralize } from '@/i18n/format';
@@ -130,10 +131,11 @@ export function Comments({ postId, initial }: Props) {
   const viewer = useViewer();
   const [comments, setComments] = useState(initial);
   const [replyTo, setReplyTo] = useState<string | null>(null);
+  const { ask, dialog } = useConfirm();
   const total = countAll(comments);
 
   async function del(id: string) {
-    if (!window.confirm(t.confirmDelete)) return;
+    if (!(await ask(t.confirmDelete, t.delete))) return;
     const res = await fetch(`/api/comments/${id}`, { method: 'DELETE' }).catch(() => null);
     if (res?.ok) setComments((c) => remove(c, id));
   }
@@ -189,6 +191,7 @@ export function Comments({ postId, initial }: Props) {
 
   return (
     <section className="comments" id="comentarios">
+      {dialog}
       <div className="container container--narrow">
         <div className="comments__head">
           <h2>{t.title}</h2>

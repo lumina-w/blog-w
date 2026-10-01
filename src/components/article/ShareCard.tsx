@@ -1,6 +1,6 @@
 'use client';
 
-import { IconCopy, IconFacebook, IconInstagram, IconLinkedin, IconWhatsapp, IconX } from '@/components/icons';
+import { IconCopy, IconFacebook, IconInstagram, IconLinkedin, IconWhatsapp, IconXLogo } from '@/components/icons';
 import { copyLink, nativeShare } from '@/components/article/share';
 import { useToast } from '@/components/article/Toast';
 import { useT } from '@/i18n/client';
@@ -14,7 +14,7 @@ export function ShareCard({ title, url }: { title: string; url: string }) {
   const links = [
     { label: 'WhatsApp', Icon: IconWhatsapp, href: `https://wa.me/?text=${text}%20${u}` },
     { label: 'Facebook', Icon: IconFacebook, href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
-    { label: 'X', Icon: IconX, href: `https://x.com/intent/post?text=${text}&url=${u}` },
+    { label: 'X', Icon: IconXLogo, href: `https://x.com/intent/post?text=${text}&url=${u}` },
     { label: 'LinkedIn', Icon: IconLinkedin, href: `https://www.linkedin.com/sharing/share-offsite/?url=${u}` },
   ];
 

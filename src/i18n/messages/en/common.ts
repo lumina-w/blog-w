@@ -8,6 +8,10 @@ export const common: typeof es = {
     accept: 'Accept',
     reject: 'Essential only',
   },
+  dialog: {
+    cancel: 'Cancel',
+    confirm: 'Confirm',
+  },
   notFound: {
     before: 'There is',
     em: 'nothing',
