@@ -2,32 +2,22 @@ export const CATEGORIES = [
   {
     id: 'ia',
     slug: 'ai',
-    name: 'IA',
-    blurb: 'Novedades, herramientas y cómo usamos IA para construir y operar software. Sin hype, con casos reales.',
   },
   {
     id: 'producto',
     slug: 'product',
-    name: 'Producto',
-    blurb: 'Lo que construimos en Lúmina W: TerraCore, OKroot y lo que viene. Decisiones, métricas y aprendizajes.',
   },
   {
     id: 'diseno',
     slug: 'design',
-    name: 'Diseño',
-    blurb: 'Interfaces, sistemas de diseño y experiencia de uso. Lo que hace que un producto se entienda sin manual.',
   },
   {
     id: 'desarrollo',
     slug: 'development',
-    name: 'Desarrollo',
-    blurb: 'Full stack, backend y APIs. Decisiones técnicas que envejecen bien y aguantan producción.',
   },
   {
     id: 'seguridad',
     slug: 'security',
-    name: 'Seguridad',
-    blurb: 'AppSec, pentesting y seguridad desde el diseño. Lo que no se ve hasta que duele.',
   },
 ] as const;
 

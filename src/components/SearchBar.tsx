@@ -1,13 +1,14 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { IconSearch } from '@/components/icons';
+import { useLocalizedRouter, useT } from '@/i18n/client';
 
 /** Barra de /search: actualiza ?q= mientras se escribe. */
 export function SearchBar({ initialQuery }: { initialQuery: string }) {
-  const router = useRouter();
+  const router = useLocalizedRouter();
+  const ts = useT().home.search;
   const [q, setQ] = useState(initialQuery);
 
   useEffect(() => {
@@ -24,10 +25,10 @@ export function SearchBar({ initialQuery }: { initialQuery: string }) {
       <input
         autoFocus
         type="text"
-        placeholder="Escribe tu consulta…"
+        placeholder={ts.placeholder}
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        aria-label="Buscar"
+        aria-label={ts.aria}
       />
     </div>
   );

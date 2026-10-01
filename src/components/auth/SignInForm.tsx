@@ -1,31 +1,22 @@
 'use client';
 
-import Link from 'next/link';
 import { signIn } from 'next-auth/react';
 import { startTransition, useActionState, useState } from 'react';
 
 import { resendVerificationAction, type FormState } from '@/app/auth/actions';
 import { FormNotice } from '@/components/auth/FormNotice';
-
-const ERRORS: Record<string, string> = {
-  CredentialsSignin: 'Correo o contraseña incorrectos.',
-  LOCKED: 'Demasiados intentos fallidos. Espera 15 minutos o restablece tu contraseña.',
-  RATE_LIMITED: 'Demasiados intentos desde tu conexión. Espera unos minutos e inténtalo de nuevo.',
-  SUSPENDED: 'Tu cuenta está suspendida. Escríbenos si crees que es un error.',
-  EMAIL_NOT_VERIFIED: 'Tu correo todavía no está verificado. Abre el link que te enviamos.',
-  AccessDenied: 'Tu cuenta de ese proveedor no tiene el correo verificado. Verifícalo allá o entra con otro método.',
-  OAuthAccountNotLinked: 'Ese correo ya está vinculado a otro método de inicio de sesión.',
-  OAuthCallback: 'No pudimos completar el inicio de sesión con ese proveedor. Intenta de nuevo.',
-  Default: 'No pudimos iniciar sesión. Intenta de nuevo.',
-};
+import Link, { useLocalizePath, useT } from '@/i18n/client';
 
 type Props = { callbackUrl: string; initialEmail?: string; initialError?: string; initialMessage?: string };
 
 export function SignInForm({ callbackUrl, initialEmail = '', initialError, initialMessage }: Props) {
+  const a = useT().auth;
+  const localize = useLocalizePath();
+  const errors: Record<string, string> = a.errors;
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | undefined>(
-    initialError ? (ERRORS[initialError] ?? ERRORS.Default) : undefined,
+    initialError ? (errors[initialError] ?? errors.Default) : undefined,
   );
   const [code, setCode] = useState<string | undefined>(initialError);
   const [pending, setPending] = useState(false);
@@ -35,14 +26,14 @@ export function SignInForm({ callbackUrl, initialEmail = '', initialError, initi
     e.preventDefault();
     setPending(true);
     setError(undefined);
-    const res = await signIn('credentials', { email, password, redirect: false, callbackUrl });
+    const res = await signIn('credentials', { email, password, redirect: false, callbackUrl: localize(callbackUrl) });
     if (res?.ok && !res.error) {
-      window.location.assign(res.url ?? callbackUrl);
+      window.location.assign(res.url ?? localize(callbackUrl));
       return;
     }
     setPending(false);
     setCode(res?.error ?? 'Default');
-    setError(ERRORS[res?.error ?? 'Default'] ?? ERRORS.Default);
+    setError(errors[res?.error ?? 'Default'] ?? errors.Default);
   }
 
   return (
@@ -61,14 +52,14 @@ export function SignInForm({ callbackUrl, initialEmail = '', initialError, initi
             }}
             style={{ alignSelf: 'flex-start', fontSize: '13.5px' }}
           >
-            Reenviar correo de verificación
+            {a.signin.resend}
           </button>
         )}
         {resendState.message && <FormNotice message={resendState.message} />}
 
         <div className="field">
           <label className="field__label" htmlFor="email">
-            Correo
+            {a.fields.email}
           </label>
           <input
             id="email"
@@ -84,10 +75,10 @@ export function SignInForm({ callbackUrl, initialEmail = '', initialError, initi
         <div className="field">
           <div className="auth__row">
             <label className="field__label" htmlFor="password">
-              Contraseña
+              {a.fields.password}
             </label>
             <Link href="/auth/forgot" style={{ fontSize: '12.5px' }}>
-              ¿La olvidaste?
+              {a.signin.forgotLink}
             </Link>
           </div>
           <input
@@ -102,7 +93,7 @@ export function SignInForm({ callbackUrl, initialEmail = '', initialError, initi
           />
         </div>
         <button type="submit" className="btn-primary btn-block" disabled={pending || !email || !password}>
-          {pending ? 'Entrando…' : 'Iniciar sesión'}
+          {pending ? a.signin.submitting : a.signin.submit}
         </button>
       </form>
     </>

@@ -1,14 +1,15 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
 import { resetPasswordAction } from '@/app/auth/actions';
 import { FormNotice } from '@/components/auth/FormNotice';
 import { useFormAction } from '@/components/useFormAction';
+import { useLocalizedRouter, useT } from '@/i18n/client';
 
 export function ResetForm({ token }: { token: string }) {
-  const router = useRouter();
+  const a = useT().auth;
+  const router = useLocalizedRouter();
   const [state, onSubmit, pending] = useFormAction(resetPasswordAction);
 
   useEffect(() => {
@@ -23,7 +24,7 @@ export function ResetForm({ token }: { token: string }) {
       <input type="hidden" name="token" value={token} />
       <div className="field">
         <label className="field__label" htmlFor="password">
-          Nueva contraseña
+          {a.fields.newPassword}
         </label>
         <input
           id="password"
@@ -34,16 +35,16 @@ export function ResetForm({ token }: { token: string }) {
           required
           minLength={10}
         />
-        <span className="field__hint">Mínimo 10 caracteres.</span>
+        <span className="field__hint">{a.passwordHint}</span>
       </div>
       <div className="field">
         <label className="field__label" htmlFor="confirm">
-          Confirmar contraseña
+          {a.fields.confirmPassword}
         </label>
         <input id="confirm" name="confirm" type="password" className="input" autoComplete="new-password" required />
       </div>
       <button type="submit" className="btn-primary btn-block" disabled={pending || state.ok}>
-        {pending ? 'Guardando…' : 'Guardar contraseña'}
+        {pending ? a.reset.submitting : a.reset.submit}
       </button>
     </form>
   );

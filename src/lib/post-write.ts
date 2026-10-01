@@ -1,18 +1,9 @@
+import { fmt } from '@/i18n/format';
 import { db } from '@/lib/db';
 import { notify } from '@/lib/notify';
 import type { PostInput, WriteAction } from '@/lib/post-input';
 import { adminUserIds, type CurrentUser } from '@/lib/session';
-import { slugify } from '@/lib/utils';
-
-async function uniqueSlug(title: string, excludeId?: string): Promise<string> {
-  const base = slugify(title).slice(0, 80).replace(/-+$/, '') || 'post';
-  let slug = base;
-  for (let i = 2; ; i++) {
-    const existing = await db.post.findUnique({ where: { slug }, select: { id: true } });
-    if (!existing || existing.id === excludeId) return slug;
-    slug = `${base}-${i}`;
-  }
-}
+import { scheduleTranslationSync, uniqueSlug } from '@/lib/translations';
 
 function statusFor(action: WriteAction) {
   return action === 'publish' ? 'published' : action === 'submit' ? 'pending' : 'draft';
@@ -24,7 +15,7 @@ async function notifyAdminsOfSubmission(user: CurrentUser, post: { id: string; t
     actorId: user.id,
     type: 'post_pending',
     referenceId: post.id,
-    message: `${user.name} envió “${post.title}” a revisión.`,
+    message: (t) => fmt(t.postPending, { name: user.name, title: post.title }),
     link: '/admin',
   });
 }
@@ -35,7 +26,7 @@ export async function createPost(user: CurrentUser, input: PostInput, action: Wr
   const post = await db.post.create({
     data: {
       ...input,
-      slug: await uniqueSlug(input.title),
+      slug: await uniqueSlug(input.title, input.lang),
       status,
       authorId: user.id,
       submittedAt: status === 'draft' ? null : now,
@@ -44,6 +35,7 @@ export async function createPost(user: CurrentUser, input: PostInput, action: Wr
     },
   });
   if (status === 'pending') await notifyAdminsOfSubmission(user, post);
+  scheduleTranslationSync(post.id);
   return post;
 }
 
@@ -56,7 +48,7 @@ export async function updatePost(
   const now = new Date();
   const status = statusFor(action);
   // El slug se congela una vez publicado para no romper links compartidos.
-  const slug = existing.publishedAt ? existing.slug : await uniqueSlug(input.title, existing.id);
+  const slug = existing.publishedAt ? existing.slug : await uniqueSlug(input.title, input.lang, existing.id);
   const post = await db.post.update({
     where: { id: existing.id },
     data: {
@@ -70,5 +62,6 @@ export async function updatePost(
     },
   });
   if (status === 'pending') await notifyAdminsOfSubmission(user, post);
+  scheduleTranslationSync(post.id);
   return post;
 }

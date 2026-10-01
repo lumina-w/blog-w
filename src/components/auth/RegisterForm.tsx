@@ -1,12 +1,13 @@
 'use client';
 
-import Link from 'next/link';
 import { signIn } from 'next-auth/react';
 import { useEffect, useState } from 'react';
 
 import { registerAction } from '@/app/auth/actions';
 import { FormNotice } from '@/components/auth/FormNotice';
 import { useFormAction } from '@/components/useFormAction';
+import Link, { useLocalizePath, useT } from '@/i18n/client';
+import { fmt } from '@/i18n/format';
 import { normalizeUsername } from '@/lib/utils';
 
 type Props = {
@@ -16,6 +17,8 @@ type Props = {
 };
 
 export function RegisterForm({ callbackUrl, invite }: Props) {
+  const a = useT().auth;
+  const localize = useLocalizePath();
   const [state, onSubmit, pending] = useFormAction(registerAction);
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
@@ -25,16 +28,16 @@ export function RegisterForm({ callbackUrl, invite }: Props) {
   useEffect(() => {
     if (state.ok && state.email && invite) {
       setSigningIn(true);
-      signIn('credentials', { email: state.email, password, callbackUrl });
+      signIn('credentials', { email: state.email, password, callbackUrl: localize(callbackUrl) });
     }
-  }, [state, invite, password, callbackUrl]);
+  }, [state, invite, password, callbackUrl, localize]);
 
   if (state.ok && state.message) {
     return (
       <div className="auth__card">
         <FormNotice message={state.message} />
         <p style={{ fontSize: '14px' }}>
-          Abre el link del correo y confirma tu contraseña para activar la cuenta. El link vence en 24 horas.
+          {a.register.checkEmail}
         </p>
       </div>
     );
@@ -46,13 +49,13 @@ export function RegisterForm({ callbackUrl, invite }: Props) {
       {invite && <input type="hidden" name="invite" value={invite.token} />}
       <div className="field">
         <label className="field__label" htmlFor="name">
-          Nombre
+          {a.fields.name}
         </label>
         <input id="name" name="name" className="input" autoComplete="name" required maxLength={80} />
       </div>
       <div className="field">
         <label className="field__label" htmlFor="username">
-          Usuario
+          {a.fields.username}
         </label>
         <input
           id="username"
@@ -65,12 +68,14 @@ export function RegisterForm({ callbackUrl, invite }: Props) {
           maxLength={20}
         />
         <span className="field__hint">
-          blog.luminaw.co/profile/{username || 'tu-usuario'} · minúsculas, números y guiones
+          {fmt(a.register.usernameHint, {
+            url: `blog.luminaw.co${localize(`/profile/${username || a.register.usernamePlaceholder}`)}`,
+          })}
         </span>
       </div>
       <div className="field">
         <label className="field__label" htmlFor="email">
-          Correo
+          {a.fields.email}
         </label>
         <input
           id="email"
@@ -85,7 +90,7 @@ export function RegisterForm({ callbackUrl, invite }: Props) {
       </div>
       <div className="field">
         <label className="field__label" htmlFor="password">
-          Contraseña
+          {a.fields.password}
         </label>
         <input
           id="password"
@@ -98,14 +103,14 @@ export function RegisterForm({ callbackUrl, invite }: Props) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <span className="field__hint">Mínimo 10 caracteres.</span>
+        <span className="field__hint">{a.passwordHint}</span>
       </div>
       <button type="submit" className="btn-primary btn-block" disabled={pending || signingIn}>
-        {signingIn ? 'Entrando…' : pending ? 'Creando cuenta…' : 'Crear cuenta'}
+        {signingIn ? a.register.signingIn : pending ? a.register.submitting : a.register.submit}
       </button>
       <span className="field__hint">
-        Al crear tu cuenta aceptas los <Link href="/terms">Términos</Link> y la{' '}
-        <Link href="/privacy">Política de privacidad</Link>.
+        {a.accept.creating} <Link href="/terms">{a.accept.terms}</Link> {a.accept.and}{' '}
+        <Link href="/privacy">{a.accept.privacy}</Link>.
       </span>
     </form>
   );

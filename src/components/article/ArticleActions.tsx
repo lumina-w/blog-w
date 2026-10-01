@@ -18,11 +18,13 @@ import {
 import { copyLink, nativeShare } from '@/components/article/share';
 import { useToast } from '@/components/article/Toast';
 import { useViewer } from '@/components/ViewerProvider';
+import { useT } from '@/i18n/client';
 
 type Props = { postId: string; likes: number; title: string; url: string };
 
 export function ArticleActions({ postId, likes, title, url }: Props) {
   const viewer = useViewer();
+  const t = useT().post.actions;
   const { show, toast } = useToast();
   const isLiked = viewer.likes.has(postId);
   const isBookmarked = viewer.bookmarks.has(postId);
@@ -59,13 +61,13 @@ export function ArticleActions({ postId, likes, title, url }: Props) {
   async function shareInstagram() {
     const result = await nativeShare({ title, url });
     if (result === 'unsupported') {
-      show((await copyLink(url)) ? 'Enlace copiado. Pégalo en Instagram.' : 'No pudimos copiar el enlace');
+      show((await copyLink(url)) ? t.linkCopiedInstagram : t.copyFailed);
     }
     setShareOpen(false);
   }
 
   async function copy() {
-    show((await copyLink(url)) ? 'Enlace copiado' : 'No pudimos copiar el enlace');
+    show((await copyLink(url)) ? t.linkCopied : t.copyFailed);
     setShareOpen(false);
   }
 
@@ -74,7 +76,7 @@ export function ArticleActions({ postId, likes, title, url }: Props) {
       <button
         className={`icon-btn ${isLiked ? 'active' : ''}`}
         onClick={() => viewer.toggleLike(postId)}
-        aria-label="Me gusta"
+        aria-label={t.like}
         aria-pressed={isLiked}
       >
         {isLiked ? <IconHeartFill size={14} /> : <IconHeart size={14} />}
@@ -83,7 +85,7 @@ export function ArticleActions({ postId, likes, title, url }: Props) {
       <button
         className={`icon-btn ${isBookmarked ? 'active' : ''}`}
         onClick={() => viewer.toggleBookmark(postId)}
-        aria-label={isBookmarked ? 'Quitar de guardados' : 'Guardar'}
+        aria-label={isBookmarked ? t.unsave : t.save}
         aria-pressed={isBookmarked}
       >
         {isBookmarked ? <IconBookmarkFill size={14} /> : <IconBookmark size={14} />}
@@ -92,14 +94,14 @@ export function ArticleActions({ postId, likes, title, url }: Props) {
         <button
           className="icon-btn"
           onClick={() => setShareOpen((open) => !open)}
-          aria-label="Compartir"
+          aria-label={t.share}
           aria-expanded={shareOpen}
           aria-haspopup="menu"
         >
           <IconShare size={14} />
         </button>
         {shareOpen && (
-          <div className="article__share-menu" role="menu" aria-label="Compartir este post">
+          <div className="article__share-menu" role="menu" aria-label={t.shareMenu}>
             {shareLinks.map(({ label, Icon, href }) => (
               <a key={label} href={href} target="_blank" rel="noopener noreferrer" role="menuitem" onClick={() => setShareOpen(false)}>
                 <Icon size={15} /> {label}
@@ -109,7 +111,7 @@ export function ArticleActions({ postId, likes, title, url }: Props) {
               <IconInstagram size={15} /> Instagram
             </button>
             <button type="button" role="menuitem" onClick={copy}>
-              <IconCopy size={15} /> Copiar enlace
+              <IconCopy size={15} /> {t.copyLink}
             </button>
           </div>
         )}

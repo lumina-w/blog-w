@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 
@@ -8,6 +7,11 @@ import { FollowButton } from '@/components/FollowButton';
 import { IconGithub, IconLinkedin, IconPen, IconRSS, IconShare } from '@/components/icons';
 import { Newsletter } from '@/components/Newsletter';
 import { PostRow } from '@/components/PostRow';
+import Link from '@/i18n/client';
+import { fmt } from '@/i18n/format';
+import { toPublicPath } from '@/i18n/paths';
+import { localizedMetadata } from '@/i18n/seo';
+import { getLocale, getT } from '@/i18n/server';
 import { db, publicAuthorSelect } from '@/lib/db';
 import { initials, yearOf } from '@/lib/format';
 import { getPublishedPosts } from '@/lib/posts';
@@ -22,8 +26,14 @@ const getProfile = cache((username: string) =>
 type Params = Promise<{ username: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const user = await getProfile((await params).username);
-  return user ? { title: user.name, description: user.bio ?? undefined } : { title: 'Perfil no encontrado' };
+  const { username } = await params;
+  const [user, locale, { t }] = await Promise.all([getProfile(username), getLocale(), getT()]);
+  if (!user) return { title: t.post.profileNotFoundTitle };
+  return {
+    title: user.name,
+    description: user.bio ?? undefined,
+    ...localizedMetadata(locale, `/profile/${user.username}`),
+  };
 }
 
 function safeUrl(value: unknown): string | null {
@@ -37,10 +47,14 @@ function safeUrl(value: unknown): string | null {
 }
 
 export default async function ProfilePage({ params }: { params: Params }) {
-  const user = await getProfile((await params).username);
+  const [{ username }, locale] = await Promise.all([params, getLocale()]);
+  const { t } = await getT();
+  const tp = t.post.profile;
+  const user = await getProfile(username);
   if (!user) notFound();
 
-  const [posts, viewer] = await Promise.all([getPublishedPosts({ authorId: user.id }), getCurrentUser()]);
+  // Solo los posts del idioma de la página: cada versión de un post es otra fila.
+  const [posts, viewer] = await Promise.all([getPublishedPosts(locale, { authorId: user.id }), getCurrentUser()]);
   const isFollowing = viewer
     ? Boolean(
         await db.follow.findUnique({
@@ -59,7 +73,7 @@ export default async function ProfilePage({ params }: { params: Params }) {
     <>
       <section className="section-hero">
         <div className="container">
-          <div className="section-hero__kicker">Autor</div>
+          <div className="section-hero__kicker">{tp.kicker}</div>
           <div className="author-hero">
             <div>
               <div className="author-hero__head">
@@ -73,7 +87,7 @@ export default async function ProfilePage({ params }: { params: Params }) {
               <div style={{ display: 'flex', gap: '8px', marginTop: '24px', flexWrap: 'wrap' }}>
                 {isSelf ? (
                   <Link className="icon-btn plain" href="/me">
-                    <IconPen size={14} /> Editar perfil
+                    <IconPen size={14} /> {tp.editProfile}
                   </Link>
                 ) : (
                   <FollowButton userId={user.id} initialFollowing={isFollowing} />
@@ -90,10 +104,10 @@ export default async function ProfilePage({ params }: { params: Params }) {
                 )}
                 {website && (
                   <a className="icon-btn plain" href={website} target="_blank" rel="noopener noreferrer">
-                    <IconShare size={14} /> Sitio web
+                    <IconShare size={14} /> {tp.website}
                   </a>
                 )}
-                <a className="icon-btn plain" href="/feed.xml">
+                <a className="icon-btn plain" href={toPublicPath('/feed.xml', locale)}>
                   <IconRSS size={14} /> RSS
                 </a>
               </div>
@@ -101,15 +115,15 @@ export default async function ProfilePage({ params }: { params: Params }) {
             <div className="author-hero__stats">
               <div className="author-hero__stat">
                 <div className="author-hero__stat-num">{posts.length}</div>
-                <div className="author-hero__stat-label">Posts</div>
+                <div className="author-hero__stat-label">{tp.stats.posts}</div>
               </div>
               <div className="author-hero__stat">
                 <div className="author-hero__stat-num">{minutes}</div>
-                <div className="author-hero__stat-label">Minutos</div>
+                <div className="author-hero__stat-label">{tp.stats.minutes}</div>
               </div>
               <div className="author-hero__stat">
                 <div className="author-hero__stat-num">{yearOf(user.createdAt)}</div>
-                <div className="author-hero__stat-label">Desde</div>
+                <div className="author-hero__stat-label">{tp.stats.since}</div>
               </div>
             </div>
           </div>
@@ -120,8 +134,8 @@ export default async function ProfilePage({ params }: { params: Params }) {
         <div className="container">
           <div className="sect-head">
             <div>
-              <h2>Posts de {user.name.split(' ')[0]}</h2>
-              <p className="sect-head__lead">Ordenados del más reciente al más antiguo.</p>
+              <h2>{fmt(tp.postsOf, { name: user.name.split(' ')[0] })}</h2>
+              <p className="sect-head__lead">{tp.lead}</p>
             </div>
           </div>
           {posts.length > 0 ? (
@@ -131,7 +145,7 @@ export default async function ProfilePage({ params }: { params: Params }) {
               ))}
             </div>
           ) : (
-            <p className="empty">Todavía no hay posts publicados.</p>
+            <p className="empty">{tp.empty}</p>
           )}
         </div>
       </section>

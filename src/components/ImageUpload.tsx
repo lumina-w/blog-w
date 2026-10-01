@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 
+import { useT } from '@/i18n/client';
 import type { ImageKind } from '@/lib/image-type';
 
 type Props = {
@@ -15,6 +16,7 @@ type Props = {
 
 /** Botón que sube una imagen a /api/upload y devuelve su URL. */
 export function ImageUpload({ kind, label, onUploaded, onError, className = 'btn-secondary btn-sm' }: Props) {
+  const t = useT().account.upload;
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -32,7 +34,7 @@ export function ImageUpload({ kind, label, onUploaded, onError, className = 'btn
 
     const data = (await res?.json().catch(() => null)) as { url?: string; error?: string } | null;
     if (!res?.ok || !data?.url) {
-      onError?.(data?.error ?? 'No pudimos subir la imagen. Intenta de nuevo.');
+      onError?.(data?.error ?? t.failed);
       return;
     }
     onUploaded(data.url);
@@ -49,7 +51,7 @@ export function ImageUpload({ kind, label, onUploaded, onError, className = 'btn
         data-testid={`upload-${kind}`}
       />
       <button type="button" className={className} disabled={uploading} onClick={() => input.current?.click()}>
-        {uploading ? 'Subiendo…' : label}
+        {uploading ? t.uploading : label}
       </button>
     </>
   );

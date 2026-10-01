@@ -14,8 +14,8 @@ Storage.
 
 **Stack actual.** Next.js 15 + Prisma + Supabase + NextAuth, desplegado en
 Vercel. El sitio anterior era Astro + Decap CMS; de él quedan las imágenes de
-`public/images/`, el video de `public/videos/`, `prisma/seed/posts/*.md` (los 3
-posts originales) y los commits viejos del CMS. El diseño visual actual viene
+`public/images/`, el video de `public/videos/`, los 3 posts originales (hoy en
+`content/posts/`) y los commits viejos del CMS. El diseño visual actual viene
 del handoff de Claude Design (`blog/index.html` y sus archivos), no del sitio
 anterior. Si encuentras otra referencia al stack anterior, o una inconsistencia
 entre este archivo y el código, señálala en vez de asumir.
@@ -118,18 +118,18 @@ Valentina a mano.
 Vercel genera un preview deploy automático por PR abierto; no hace falta
 configurarlo a mano salvo que cambie la integración del repo.
 
-**Migraciones y seed solo en producción.** `package.json` tiene un script
-`vercel-build` que Vercel usa automático en vez de `build`, sin configurar nada
-en el dashboard. Corre `prisma migrate deploy` contra `DIRECT_URL` y después
-`node prisma/seed.mjs` solo cuando `VERCEL_ENV` es `production` (el deploy de
-`main`), y luego `next build`, así que producción nunca queda con schema
-desactualizado. El seed migra los posts de `prisma/seed/posts` únicamente si la
-tabla `Post` está vacía, así que en la práctica corre una vez y no pisa
-ediciones. Los previews (PRs, `dev`, `stg`) solo compilan: una migración de un
-PR sin mergear no toca ninguna base, y el preview no necesita `DIRECT_URL` para
+**Migraciones y posts por archivo solo en producción.** `package.json` tiene un
+script `vercel-build` que Vercel usa automático en vez de `build`, sin
+configurar nada en el dashboard. Corre `prisma migrate deploy` contra
+`DIRECT_URL` y después `node prisma/import-posts.mjs` solo cuando `VERCEL_ENV`
+es `production` (el deploy de `main`), y luego `next build`, así que producción
+nunca queda con schema desactualizado. El importador sincroniza
+`content/posts/<idioma>/*.md` con la tabla `Post` (ver `docs/CONTENT.md`).
+Los previews (PRs, `dev`, `stg`) solo compilan: una migración de un PR sin
+mergear no toca ninguna base, y el preview no necesita `DIRECT_URL` para
 compilar. Sin `DATABASE_URL`/`DIRECT_URL`, el deploy de producción falla a
-propósito. `npm run build` (el que corre CI) sigue sin tocar la base de datos, a
-propósito: no tiene `DATABASE_URL`/`DIRECT_URL` configurados como secret y no
+propósito. `npm run build` (el que corre CI) sigue sin tocar la base de datos,
+a propósito: no tiene `DATABASE_URL`/`DIRECT_URL` configurados como secret y no
 debería necesitarlos para verificar que el código compila (por eso el layout es
 `force-dynamic`).
 
@@ -174,6 +174,13 @@ Reglas que no se rompen al tocar auth o contenido:
 - El HTML de un correo de newsletter escapa todo texto de usuario y solo pinta
   portadas `https` (`src/lib/newsletter.ts`); Brevo exige el link de baja
   (`{{ unsubscribe }}`).
+- La traducción automática (`src/lib/translate.ts`) manda el contenido de un post
+  publicado a la API de Anthropic con `ANTHROPIC_API_KEY` (solo en el server). El
+  contenido va como datos, nunca como instrucciones, y la respuesta se valida y
+  se recorta a los límites de un post; el Markdown traducido pasa por el mismo
+  `rehype-sanitize` al mostrarse. La política de privacidad lo declara.
+- Google Analytics 4 no se carga hasta que la persona acepta las cookies (`CookieConsent`); sin
+  `NEXT_PUBLIC_GA_MEASUREMENT_ID` no hay GA4 ni aviso. No agregues otro script de terceros fuera de ese flujo.
 - Las acciones de la admin (`src/app/admin/actions.ts`) llaman a
   `requireAdminAction()`. Nunca actúes sobre la cuenta de `ADMIN_EMAIL` desde el
   panel de usuarios.
@@ -188,8 +195,9 @@ copiados del connection string real.
 
 PostgreSQL vía Supabase, con Prisma como ORM. El schema vive en
 `prisma/schema.prisma`: `User` (con `username` único, `passwordHash` opcional, contadores de bloqueo,
-`suspendedAt`/`suspendedReason` y `sessionVersion`), `Post` (Markdown, `status`: `draft`, `pending`,
-`published`, `rejected`; `featured`, `tags`, `reviewNote`, `newsletterSentAt` y
+`suspendedAt`/`suspendedReason`, `sessionVersion` y `locale`), `Post` (Markdown, `status`: `draft`, `pending`,
+`published`, `rejected`; `lang` y slug único por idioma, `translationOfId` hacia el
+original, `cover`/`coverTranslated`/`coverHasText`; `featured`, `tags`, `reviewNote`, `newsletterSentAt` y
 `newsletterCampaignId`), `Comment` (threaded
 vía `parentId`; `status`: `published`, `pending`, `rejected`, con
 `moderationReason` y `moderatedAt`), `RateLimit` (contadores del limitador), `Like`, `Favorite` (el "Guardar"), `Follow`, `Notification`
@@ -220,14 +228,16 @@ de solo lectura (`git status`, `git log`, `git diff`, `ls`, `find`, `grep`,
 | Auth | NextAuth.js: email y contraseña, Google, GitHub, LinkedIn |
 | Contenido | Markdown (GFM) con `react-markdown`, `remark-gfm`, `rehype-raw`, `rehype-sanitize` |
 | Storage | Supabase Storage: portadas, fotos de perfil e imágenes de los posts (`src/lib/storage.ts`) |
-| Email | Brevo: verificación, reset, notificaciones y newsletter |
+| Email | Brevo: verificación, reset, notificaciones y newsletter (una lista por idioma) |
+| Analítica | Vercel Web Analytics (sin cookies) y Google Analytics 4 solo con consentimiento (`src/lib/analytics.ts`, `CookieConsent`); ver README |
+| Idiomas | Español (sin prefijo) e inglés (`/en`), rutas traducidas por middleware; traducción automática de posts con la API de Anthropic. Ver `docs/I18N.md` |
 | Deploy | Vercel |
 
 ## Arquitectura
 
 **App Router en `src/app/`.** `page.tsx` (home), `posts/[slug]` (artículo),
 `category/[id]`, `profile/[username]` (autor, por `username` no por `id`),
-`search`, `write` y `write/[id]` (editor), `me` (cuenta: mis posts, guardados,
+`search`, `products` (TerraCore y OKroot a nivel de producto, datos en `src/lib/products.ts`, imágenes en `public/images/products/`), `write` y `write/[id]` (editor), `me` (cuenta: mis posts, guardados,
 perfil, contraseña), `notifications`, `admin` (aprobación de posts y comentarios,
 destacado, newsletter, invitaciones, solo `ADMIN_EMAIL`), `admin/users`
 (usuarios: buscar, suspender, eliminar), `privacy` y `terms`, `auth/*`
@@ -239,6 +249,18 @@ destacado, newsletter, invitaciones, solo `ADMIN_EMAIL`), `admin/users`
 Registro, verificación, perfil y panel admin usan server actions
 (`src/app/**/actions.ts`). Cada ruta está documentada en `docs/API.md`: al
 cambiar o agregar una, actualízalo.
+
+**Idiomas.** Todo el blog va en español (rutas sin prefijo y en español:
+`/articulos/mi-post`) e inglés (`/en/...`, rutas en inglés: `/en/posts/my-post`).
+Las páginas viven en `src/app` con nombres en inglés (la ruta *interna*); el
+middleware traduce lo que escribe el navegador y pasa el idioma en una cabecera.
+En el código las rutas se escriben siempre en su forma interna y se localizan
+con el `Link` de `@/i18n/client`, `useLocalizedRouter()` y `redirectTo()`; los
+textos viven en `src/i18n/messages/{es,en}/` (el español es la fuente de verdad y
+el inglés se tipa con él). Un post tiene `lang`, y al publicarse se traduce solo
+al otro idioma (`src/lib/translations.ts`); likes, guardados y comentarios
+viven en el post original y se comparten. Cualquier página, correo o mensaje
+nuevo debe salir en los dos idiomas. Detalle y reglas en `docs/I18N.md`.
 
 **Auth.** `src/lib/auth.ts` configura NextAuth con `PrismaAdapter` (con
 `createUser`, `getUserByEmail` y `linkAccount` sobrescritos porque el `User`
@@ -301,20 +323,23 @@ de `layout.tsx`. Tailwind se importa sin preflight a propósito. No hay
 
 ## Contenido
 
-Los posts se crean y editan desde `/write`, no como archivos. Categorías
+Los posts se crean y editan desde `/write` o como archivos (ver abajo). Categorías
 válidas (`src/lib/categories.ts`, `CATEGORIES`): `ia`, `producto`, `diseno`,
 `desarrollo`, `seguridad`. Estado: `draft`, `pending`, `published` o `rejected`;
 solo se listan los `published`, ordenados por `publishedAt` descendente. El slug
 se genera automático desde el título (`slugify` en `src/lib/utils.ts`,
-normaliza acentos) y se congela una vez publicado. El read time se calcula on
+normaliza acentos), es único por idioma y se congela una vez publicado. El read time se calcula on
 the fly desde el body (`calculateReadTime`, mínimo 3 min), no se persiste. Los
 encabezados `##` y `###` arman la tabla de contenidos (`extractToc`).
 
-Los tres posts que existían como Markdown en el sitio Astro (`welcome`,
-`terracore`, `forgotten-portal-pentesting-dockerlabs`) viven en
-`prisma/seed/posts/*.md` y `prisma/seed.mjs` los carga en el deploy de
-producción. Sus URLs viejas (`/<slug>`) redirigen a `/posts/<slug>`
-(`next.config.ts`).
+Un post también puede vivir como archivo en `content/posts/<idioma>/<slug>.md`
+(un archivo por idioma; frontmatter, imágenes y reglas en `docs/CONTENT.md`).
+`prisma/import-posts.mjs` lo sincroniza con la base en el deploy de `main`:
+crea o actualiza por (idioma, slug), y el archivo manda sobre lo que se edite
+en el blog. `src/lib/post-file.test.ts` los valida en CI. Los 3 posts originales
+(`bienvenida`/`welcome`, `terracore`, `portal-olvidado-pentesting-dockerlabs`/
+`forgotten-portal-pentesting-dockerlabs`) viven ahí. Sus URLs viejas redirigen
+a la versión en español (`next.config.ts` y el middleware).
 
 Sin portada se dibuja el arte geométrico del diseño (`CoverArt`, `coverFor` en
 `src/lib/cover.ts`); los tres posts migrados no tienen. El campo de portada
@@ -327,7 +352,7 @@ imágenes de marca (logo, iconos) viven en `public/`.
   `globals.css`.
 - No cambies el diseño por tu cuenta: los estilos del prototipo se portan tal
   cual. Si algo del diseño no encaja, señálalo.
-- El copy del sitio va en español.
+- El copy del sitio va en español e inglés: todo texto nuevo se agrega a los dos diccionarios (`docs/I18N.md`).
 - No hagas push ni merge directo a `main`, `stg` ni `dev` (ver sección Git):
   `main` dispara deploy a producción.
 - No corras comandos destructivos (`rm -rf`, `git reset --hard`, `git push

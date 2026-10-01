@@ -1,3 +1,7 @@
+import type { Locale } from '@/i18n/config';
+import { pluralize } from '@/i18n/format';
+import { messages } from '@/i18n/messages';
+import { getLocale } from '@/i18n/server';
 import { db } from '@/lib/db';
 
 export type RateLimitResult = { allowed: boolean; remaining: number; resetAt: Date };
@@ -97,10 +101,19 @@ export function clientIp(headers: HeaderBag): string {
   return forwarded || readHeader(headers, 'x-real-ip')?.trim() || 'unknown';
 }
 
-/** "Demasiados intentos. Vuelve a intentarlo en 12 minutos." */
-export function rateLimitMessage(result: Pick<RateLimitResult, 'resetAt'>, now: Date = new Date()): string {
+/** "Demasiados intentos. Vuelve a intentarlo en 12 minutos." (en el idioma pedido) */
+export function rateLimitMessage(
+  result: Pick<RateLimitResult, 'resetAt'>,
+  locale: Locale = 'es',
+  now: Date = new Date(),
+): string {
   const minutes = Math.max(1, Math.ceil((result.resetAt.getTime() - now.getTime()) / MINUTE));
-  return `Demasiados intentos. Vuelve a intentarlo en ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}.`;
+  return pluralize(messages[locale].api.rateLimited, minutes);
+}
+
+/** Igual que `rateLimitMessage`, en el idioma del request en curso. */
+export async function rateLimitText(result: Pick<RateLimitResult, 'resetAt'>): Promise<string> {
+  return rateLimitMessage(result, await getLocale());
 }
 
 /** Reglas por IP y por correo/usuario para una acción con `perIp` y/o `perEmail`. */

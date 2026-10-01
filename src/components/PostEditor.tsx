@@ -3,6 +3,11 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 
+import { isLocale, LOCALES, LOCALE_LABEL, type Locale } from '@/i18n/config';
+import { useLocale, useLocalizedRouter, useT } from '@/i18n/client';
+import { fmt } from '@/i18n/format';
+import { toPublicPath } from '@/i18n/paths';
+
 import { FormNotice } from '@/components/auth/FormNotice';
 import { ImageUpload } from '@/components/ImageUpload';
 import { MarkdownBody } from '@/components/MarkdownBody';
@@ -16,27 +21,33 @@ export type EditorPost = {
   category: string;
   tags: string[];
   cover: string | null;
+  coverTranslated?: string | null;
+  coverHasText?: boolean;
   status: string;
   reviewNote: string | null;
+  lang: Locale;
+  /** Ya se publicó alguna vez: el slug (y con él el idioma) quedó congelado. */
+  langLocked: boolean;
 };
 
 type Props = { post?: EditorPost; isAdmin: boolean };
 
-const STATUS_NOTE: Record<string, string> = {
-  draft: 'Borrador: solo tú lo ves.',
-  pending: 'En revisión: la admin lo publicará cuando lo apruebe.',
-  published: 'Publicado. Si guardas cambios, el post sale del aire y vuelve a revisión hasta que la admin los apruebe.',
-  rejected: 'Devuelto por la admin. Ajústalo y vuelve a enviarlo a revisión.',
-};
-
 export function PostEditor({ post, isAdmin }: Props) {
-  const router = useRouter();
+  const t = useT();
+  const ed = t.editor;
+  const locale = useLocale();
+  const router = useLocalizedRouter();
+  // Para ir a un post en el idioma en que está escrito (la ruta ya viene localizada).
+  const rawRouter = useRouter();
   const [id, setId] = useState(post?.id);
+  const [lang, setLang] = useState<Locale>(post?.lang ?? locale);
   const [title, setTitle] = useState(post?.title ?? '');
   const [description, setDescription] = useState(post?.description ?? '');
   const [category, setCategory] = useState(post?.category ?? CATEGORIES[0].id);
   const [tags, setTags] = useState((post?.tags ?? []).join(', '));
   const [cover, setCover] = useState(post?.cover ?? '');
+  const [coverTranslated, setCoverTranslated] = useState(post?.coverTranslated ?? '');
+  const [coverHasText, setCoverHasText] = useState(post?.coverHasText ?? false);
   const [body, setBody] = useState(post?.body ?? '');
   const [tab, setTab] = useState<'write' | 'preview'>('write');
   const [pending, setPending] = useState(false);
@@ -46,7 +57,7 @@ export function PostEditor({ post, isAdmin }: Props) {
 
   // Inserta la imagen subida como Markdown donde estaba el cursor.
   function insertImage(url: string) {
-    const markdown = `![Descripción de la imagen](${url})`;
+    const markdown = `![${ed.fields.imageAlt}](${url})`;
     const el = bodyRef.current;
     const start = el?.selectionStart ?? body.length;
     const end = el?.selectionEnd ?? body.length;
@@ -60,8 +71,8 @@ export function PostEditor({ post, isAdmin }: Props) {
   const statusNote = !post
     ? null
     : isAdmin && post.status === 'published'
-      ? 'Publicado. "Publicar" guarda los cambios sin sacarlo del aire; "Guardar borrador" lo despublica.'
-      : STATUS_NOTE[post.status];
+      ? ed.status.publishedAdmin
+      : (ed.status as Record<string, string>)[post.status];
 
   async function save(action: 'draft' | 'submit' | 'publish') {
     setPending(true);
@@ -72,11 +83,14 @@ export function PostEditor({ post, isAdmin }: Props) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action,
+        lang,
         title,
         description,
         body,
         category,
         cover,
+        coverTranslated: coverHasText ? coverTranslated : '',
+        coverHasText,
         tags: tags
           .split(',')
           .map((t) => t.trim())
@@ -85,14 +99,18 @@ export function PostEditor({ post, isAdmin }: Props) {
     }).catch(() => null);
     setPending(false);
 
-    const data = (await res?.json().catch(() => null)) as { id?: string; slug?: string; error?: string } | null;
+    const data = (await res?.json().catch(() => null)) as { id?: string; slug?: string; lang?: Locale; error?: string } | null;
     if (!res?.ok || !data?.id) {
-      setError(data?.error ?? 'No pudimos guardar el post. Intenta de nuevo.');
+      setError(data?.error ?? ed.actions.saveFailed);
       return;
     }
-    if (action === 'publish') return router.push(`/posts/${data.slug}`);
+    if (action === 'publish') {
+      // El slug es del idioma del post, que puede no ser el de la interfaz.
+      const postLang = isLocale(data.lang) ? data.lang : lang;
+      return rawRouter.push(toPublicPath(`/posts/${data.slug}`, postLang));
+    }
     if (action === 'submit') return router.push('/me?submitted=1');
-    setMessage('Borrador guardado.');
+    setMessage(ed.actions.draftSaved);
     if (!id) {
       setId(data.id);
       router.replace(`/write/${data.id}`);
@@ -107,7 +125,7 @@ export function PostEditor({ post, isAdmin }: Props) {
           {post?.status === 'rejected' && post.reviewNote && (
             <>
               {' '}
-              <strong>Nota:</strong> {post.reviewNote}
+              <strong>{ed.status.note}</strong> {post.reviewNote}
             </>
           )}
         </div>
@@ -115,8 +133,28 @@ export function PostEditor({ post, isAdmin }: Props) {
       <FormNotice error={error} message={message} />
 
       <div className="field">
+        <label className="field__label" htmlFor="lang">
+          {ed.fields.language}
+        </label>
+        {post?.langLocked ? (
+          <input id="lang" className="input" value={LOCALE_LABEL[lang]} readOnly disabled />
+        ) : (
+          <select id="lang" className="input" value={lang} onChange={(ev) => setLang(ev.target.value as Locale)}>
+            {LOCALES.map((l) => (
+              <option key={l} value={l}>
+                {LOCALE_LABEL[l]}
+              </option>
+            ))}
+          </select>
+        )}
+        <span className="field__hint">
+          {ed.fields.languageHint}
+          {post?.langLocked ? ` ${ed.fields.languageLocked}` : ''}
+        </span>
+      </div>
+      <div className="field">
         <label className="field__label" htmlFor="title">
-          Título
+          {ed.fields.title}
         </label>
         <input
           id="title"
@@ -130,7 +168,7 @@ export function PostEditor({ post, isAdmin }: Props) {
       </div>
       <div className="field">
         <label className="field__label" htmlFor="description">
-          Descripción
+          {ed.fields.description}
         </label>
         <textarea
           id="description"
@@ -141,38 +179,38 @@ export function PostEditor({ post, isAdmin }: Props) {
           maxLength={300}
           required
         />
-        <span className="field__hint">Aparece en las tarjetas y bajo el título. {description.length}/300</span>
+        <span className="field__hint">{fmt(ed.fields.descriptionHint, { n: description.length })}</span>
       </div>
       <div className="form-grid form-grid--2">
         <div className="field">
           <label className="field__label" htmlFor="category">
-            Categoría
+            {ed.fields.category}
           </label>
           <select id="category" className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
             {CATEGORIES.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {t.categories[c.id].name}
               </option>
             ))}
           </select>
         </div>
         <div className="field">
           <label className="field__label" htmlFor="tags">
-            Tags
+            {ed.fields.tags}
           </label>
           <input
             id="tags"
             className="input"
             value={tags}
             onChange={(e) => setTags(e.target.value)}
-            placeholder="PWA, Offline-first, Django"
+            placeholder={ed.fields.tagsPlaceholder}
           />
-          <span className="field__hint">Separados por coma. Máximo 8.</span>
+          <span className="field__hint">{ed.fields.tagsHint}</span>
         </div>
       </div>
       <div className="field">
         <label className="field__label" htmlFor="cover">
-          Portada (opcional)
+          {ed.fields.cover}
         </label>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <input
@@ -180,12 +218,12 @@ export function PostEditor({ post, isAdmin }: Props) {
             className="input"
             value={cover}
             onChange={(e) => setCover(e.target.value)}
-            placeholder="https://… o /images/…"
+            placeholder={ed.fields.coverPlaceholder}
             style={{ flex: 1, minWidth: '220px' }}
           />
           <ImageUpload
             kind="cover"
-            label="Subir imagen"
+            label={ed.fields.coverUpload}
             onUploaded={(url) => {
               setCover(url);
               setError('');
@@ -194,35 +232,70 @@ export function PostEditor({ post, isAdmin }: Props) {
           />
           {cover && (
             <button type="button" className="comment__action" onClick={() => setCover('')}>
-              Quitar
+              {ed.fields.coverRemove}
             </button>
           )}
         </div>
-        <span className="field__hint">
-          JPG, PNG, WebP o GIF, hasta 4 MB. Sin portada se usa el arte geométrico del blog.
-        </span>
+        <span className="field__hint">{ed.fields.coverHint}</span>
+        <label style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '10px' }}>
+          <input type="checkbox" checked={coverHasText} onChange={(e) => setCoverHasText(e.target.checked)} />
+          {ed.fields.coverHasText}
+        </label>
+        <span className="field__hint">{ed.fields.coverHasTextHint}</span>
       </div>
+      {coverHasText && (
+        <div className="field">
+          <label className="field__label" htmlFor="coverTranslated">
+            {fmt(ed.fields.coverTranslated, { language: ed.fields.languageNames[lang === 'es' ? 'en' : 'es'] })}
+          </label>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <input
+              id="coverTranslated"
+              className="input"
+              value={coverTranslated}
+              onChange={(e) => setCoverTranslated(e.target.value)}
+              placeholder={ed.fields.coverPlaceholder}
+              style={{ flex: 1, minWidth: '220px' }}
+            />
+            <ImageUpload
+              kind="cover"
+              label={ed.fields.coverUpload}
+              onUploaded={(url) => {
+                setCoverTranslated(url);
+                setError('');
+              }}
+              onError={setError}
+            />
+            {coverTranslated && (
+              <button type="button" className="comment__action" onClick={() => setCoverTranslated('')}>
+                {ed.fields.coverRemove}
+              </button>
+            )}
+          </div>
+          <span className="field__hint">{ed.fields.coverTranslatedHint}</span>
+        </div>
+      )}
 
       <div className="field">
         <div className="auth__row">
-          <span className="field__label">Contenido</span>
+          <span className="field__label">{ed.fields.content}</span>
           <div className="editor-tabs">
             <ImageUpload
               kind="inline"
-              label="Insertar imagen"
+              label={ed.fields.insertImage}
               onUploaded={insertImage}
               onError={setError}
               className="chip"
             />
             <button type="button" className={`chip ${tab === 'write' ? 'active' : ''}`} onClick={() => setTab('write')}>
-              Escribir
+              {ed.fields.write}
             </button>
             <button
               type="button"
               className={`chip ${tab === 'preview' ? 'active' : ''}`}
               onClick={() => setTab('preview')}
             >
-              Vista previa
+              {ed.fields.preview}
             </button>
           </div>
         </div>
@@ -230,38 +303,34 @@ export function PostEditor({ post, isAdmin }: Props) {
           <textarea
             id="body"
             ref={bodyRef}
-            aria-label="Contenido en Markdown"
+            aria-label={ed.fields.contentAria}
             className="input input--mono"
             rows={24}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder={
-              '## Un subtítulo\n\nEscribe en Markdown: **negrita**, `código`, listas, tablas, imágenes y bloques de código.'
-            }
+            placeholder={ed.fields.contentPlaceholder}
           />
         ) : (
           <div className="editor-preview">
             <div className="prose">
-              <MarkdownBody source={body || '_Nada que mostrar todavía._'} />
+              <MarkdownBody source={body || ed.fields.previewEmpty} />
             </div>
           </div>
         )}
-        <span className="field__hint">
-          Markdown con tablas (GFM). Los encabezados ## y ### arman la tabla de contenidos.
-        </span>
+        <span className="field__hint">{ed.fields.contentHint}</span>
       </div>
 
       <div className="form-actions">
         <button type="button" className="btn-secondary" disabled={pending} onClick={() => save('draft')}>
-          Guardar borrador
+          {ed.actions.saveDraft}
         </button>
         {isAdmin ? (
           <button type="button" className="btn-primary" disabled={pending} onClick={() => save('publish')}>
-            Publicar
+            {ed.actions.publish}
           </button>
         ) : (
           <button type="button" className="btn-primary" disabled={pending} onClick={() => save('submit')}>
-            Enviar a revisión
+            {ed.actions.submit}
           </button>
         )}
       </div>

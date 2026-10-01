@@ -1,9 +1,10 @@
-import Link from 'next/link';
-
 import { IconArrowRight } from '@/components/icons';
 import { Pagination } from '@/components/Pagination';
 import { PostCard } from '@/components/PostCard';
 import { PostRow } from '@/components/PostRow';
+import Link from '@/i18n/client';
+import { pluralize } from '@/i18n/format';
+import { getT } from '@/i18n/server';
 import { CATEGORIES, getCategory } from '@/lib/categories';
 import { pageHref } from '@/lib/pagination';
 import type { PostSummary } from '@/lib/posts';
@@ -22,7 +23,9 @@ type Props = {
 };
 
 /** Filtro por categoría + "Últimos posts" + "Más en el archivo" del home. Todo por links: el filtro y la página viven en la URL. */
-export function HomeFeed({ posts, total, counts, totalAll, activeCat, page, totalPages }: Props) {
+export async function HomeFeed({ posts, total, counts, totalAll, activeCat, page, totalPages }: Props) {
+  const { t } = await getT();
+  const th = t.home.feed;
   const recent = posts.slice(0, 6);
   const more = posts.slice(6);
   const activeCategory = activeCat === 'all' ? undefined : getCategory(activeCat);
@@ -32,13 +35,13 @@ export function HomeFeed({ posts, total, counts, totalAll, activeCat, page, tota
     <>
       <div className="filterbar">
         <div className="container filterbar__inner">
-          <span className="filterbar__label">Filtrar</span>
+          <span className="filterbar__label">{th.filter}</span>
           <Link
             className={`chip ${activeCat === 'all' ? 'active' : ''}`}
             href="/"
             aria-current={activeCat === 'all' ? 'true' : undefined}
           >
-            Todos <span className="chip__count">{totalAll}</span>
+            {th.all} <span className="chip__count">{totalAll}</span>
           </Link>
           {CATEGORIES.map((c) => (
             <Link
@@ -47,12 +50,12 @@ export function HomeFeed({ posts, total, counts, totalAll, activeCat, page, tota
               href={pageHref('/', { category: c.slug }, 1)}
               aria-current={activeCat === c.id ? 'true' : undefined}
             >
-              {c.name} <span className="chip__count">{counts[c.id] ?? 0}</span>
+              {t.categories[c.id].name} <span className="chip__count">{counts[c.id] ?? 0}</span>
             </Link>
           ))}
           <div className="filterbar__right">
             <Link className="chip plain" href={`/category/${activeCategory?.slug ?? CATEGORIES[0].slug}`}>
-              <IconArrowRight size={13} stroke={2} /> Ver categoría
+              <IconArrowRight size={13} stroke={2} /> {th.viewCategory}
             </Link>
           </div>
         </div>
@@ -62,10 +65,10 @@ export function HomeFeed({ posts, total, counts, totalAll, activeCat, page, tota
         <div className="container">
           <div className="sect-head">
             <div>
-              <h2>Últimos posts</h2>
-              <p className="sect-head__lead">Lo más reciente del blog. Sin orden curado más allá de la fecha.</p>
+              <h2>{th.latest}</h2>
+              <p className="sect-head__lead">{th.latestLead}</p>
             </div>
-            <span className="meta">{total} resultados</span>
+            <span className="meta">{pluralize(th.results, total)}</span>
           </div>
           {recent.length > 0 ? (
             <div className="grid">
@@ -74,7 +77,7 @@ export function HomeFeed({ posts, total, counts, totalAll, activeCat, page, tota
               ))}
             </div>
           ) : (
-            <p className="empty">Todavía no hay posts en esta categoría.</p>
+            <p className="empty">{th.empty}</p>
           )}
         </div>
       </section>
@@ -84,8 +87,8 @@ export function HomeFeed({ posts, total, counts, totalAll, activeCat, page, tota
           <div className="container">
             <div className="sect-head">
               <div>
-                <h2>Más en el archivo</h2>
-                <p className="sect-head__lead">Posts anteriores agrupados por fecha de publicación.</p>
+                <h2>{th.archive}</h2>
+                <p className="sect-head__lead">{th.archiveLead}</p>
               </div>
             </div>
             <div className="post-list">

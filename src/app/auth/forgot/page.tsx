@@ -1,22 +1,30 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 
 import { AuthShell } from '@/components/auth/AuthShell';
 import { ForgotForm } from '@/components/auth/ForgotForm';
+import Link from '@/i18n/client';
+import { localizedMetadata } from '@/i18n/seo';
+import { getT } from '@/i18n/server';
 
-export const metadata: Metadata = { title: 'Restablecer contraseña', robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t, locale } = await getT();
+  return { title: t.auth.meta.forgot.title, description: t.auth.meta.forgot.description, robots: { index: false }, ...localizedMetadata(locale, '/auth/forgot') };
+}
 
-export default function ForgotPage() {
+export default async function ForgotPage() {
+  const { t } = await getT();
+  const a = t.auth;
   return (
     <AuthShell
-      kicker="Cuenta"
+      kicker={a.kicker}
       title={
         <>
-          ¿Olvidaste tu <em>contraseña</em>?
+          {a.forgot.titleBefore} <em>{a.forgot.titleEm}</em>
+          {a.forgot.titleAfter}
         </>
       }
-      sub="Escribe el correo de tu cuenta y te enviamos un link para elegir una nueva."
-      foot={<Link href="/auth/signin">Volver a iniciar sesión</Link>}
+      sub={a.forgot.sub}
+      foot={<Link href="/auth/signin">{a.forgot.back}</Link>}
     >
       <ForgotForm />
     </AuthShell>

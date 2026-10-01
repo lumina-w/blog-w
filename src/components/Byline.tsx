@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
-
 import { Avatar } from '@/components/Avatar';
+import Link, { useLocale, useT } from '@/i18n/client';
+import { fmt } from '@/i18n/format';
 import { fmtDate } from '@/lib/format';
 import type { AuthorSummary } from '@/lib/posts';
 
@@ -14,6 +14,8 @@ type Props = {
 };
 
 export function Byline({ author, date, readMinutes, size = 'sm' }: Props) {
+  const locale = useLocale();
+  const t = useT().home.card;
   return (
     <span className="byline">
       <Avatar name={author.name} initials={author.initials} avatar={author.avatar} size={size} />
@@ -26,8 +28,8 @@ export function Byline({ author, date, readMinutes, size = 'sm' }: Props) {
           {author.name}
         </Link>
         <span className="byline__meta">
-          {date && fmtDate(date)}
-          {readMinutes != null && ` · ${readMinutes} min`}
+          {date && fmtDate(date, locale)}
+          {readMinutes != null && ` · ${fmt(t.readMin, { n: readMinutes })}`}
         </span>
       </span>
     </span>
