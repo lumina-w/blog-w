@@ -73,6 +73,8 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
             <a
               className="nav__brand-link"
               href={withUtm(SITE.mainSite, { campaign: 'blog_nav', content: 'logo' })}
+              target="_blank"
+              rel="noopener noreferrer"
               aria-label={tn.brandAria}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -80,7 +82,7 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
               <span className="nav__wordmark">{tn.brandName}</span>
             </a>
             <span className="nav__sep" />
-            <Link className="nav__blogmark" href="/" aria-label={tn.blogAria}>
+            <Link className="nav__blogmark" href="/" target="_self" aria-label={tn.blogAria}>
               {tn.blog}
             </Link>
           </div>

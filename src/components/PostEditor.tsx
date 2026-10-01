@@ -11,6 +11,7 @@ import { toPublicPath } from '@/i18n/paths';
 import { FormNotice } from '@/components/auth/FormNotice';
 import { ImageUpload } from '@/components/ImageUpload';
 import { MarkdownBody } from '@/components/MarkdownBody';
+import { Select } from '@/components/Select';
 import { CATEGORIES } from '@/lib/categories';
 
 export type EditorPost = {
@@ -139,13 +140,12 @@ export function PostEditor({ post, isAdmin }: Props) {
         {post?.langLocked ? (
           <input id="lang" className="input" value={LOCALE_LABEL[lang]} readOnly disabled />
         ) : (
-          <select id="lang" className="input" value={lang} onChange={(ev) => setLang(ev.target.value as Locale)}>
-            {LOCALES.map((l) => (
-              <option key={l} value={l}>
-                {LOCALE_LABEL[l]}
-              </option>
-            ))}
-          </select>
+          <Select
+            id="lang"
+            value={lang}
+            onChange={(v) => setLang(v as Locale)}
+            options={LOCALES.map((l) => ({ value: l, label: LOCALE_LABEL[l] }))}
+          />
         )}
         <span className="field__hint">
           {ed.fields.languageHint}
@@ -186,13 +186,12 @@ export function PostEditor({ post, isAdmin }: Props) {
           <label className="field__label" htmlFor="category">
             {ed.fields.category}
           </label>
-          <select id="category" className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
-            {CATEGORIES.map((c) => (
-              <option key={c.id} value={c.id}>
-                {t.categories[c.id].name}
-              </option>
-            ))}
-          </select>
+          <Select
+            id="category"
+            value={category}
+            onChange={setCategory}
+            options={CATEGORIES.map((c) => ({ value: c.id, label: t.categories[c.id].name }))}
+          />
         </div>
         <div className="field">
           <label className="field__label" htmlFor="tags">
