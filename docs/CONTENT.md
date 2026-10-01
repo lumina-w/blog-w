@@ -91,13 +91,17 @@ Los encabezados `##` y `###` arman la tabla de contenidos.
   Es la misma composición, con el texto en su idioma.
 - Formato: WebP de 1200 x 630, hasta unos 150 KB. Cada archivo apunta al suyo en
   su `cover`.
-- Los banners los genera Valentina (con ChatGPT) y los deja en una carpeta de
-  Drive con esos nombres. Claude los descarga con el conector de Drive, los
-  convierte y optimiza a WebP con `sharp`, los guarda en la carpeta del post y
-  completa el `cover` de los dos archivos, todo en el mismo PR del post.
-- Lo mismo aplica a otras imágenes que ella deje en Drive para un post: Claude
-  las optimiza a WebP (ancho máximo de 1600 px) y las sube al post. Si la
-  carpeta indicada no tiene los dos banners, Claude lo avisa antes de abrir el PR.
+- Los banners los genera Claude con `scripts/banners/generate.mjs` (ver
+  `scripts/banners/README.md`): dibuja el arte geométrico del post, escribe el
+  titular en los dos idiomas y deja `cover-es.webp` y `cover-en.webp` en la
+  carpeta del post, con el `cover` de los dos archivos, todo en el mismo PR.
+- Las demás imágenes del post (capturas, diagramas) las pone Valentina en la
+  carpeta `blog-w` de Drive, en una subcarpeta por categoría y con el nombre del
+  post o del tema; ella le indica a Claude qué carpeta pertenece a qué post.
+  Claude las descarga con el conector de Drive, las optimiza a WebP (ancho
+  máximo de 1600 px) y las sube a `public/images/posts/<slug>/` en el mismo PR.
+  Si falta alguna imagen que el post necesita, Claude lo avisa antes de abrir
+  el PR.
 - **Posts de otras cuentas (`/write`):** el banner se sube en el editor y se
   guarda como un nombre único por usuario (`<usuario>/cover/<uuid>`). Un banner
   sin texto sirve en los dos idiomas y es lo recomendado. Si el banner lleva
