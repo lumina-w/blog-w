@@ -1,5 +1,5 @@
 export const nav = {
-  brandAria: 'Lúmina W, sitio principal',
+  brandAria: 'Lúmina W, sitio principal (se abre en una pestaña nueva)',
   brandName: 'Lúmina W',
   blog: 'Blog',
   blogAria: 'Blog, inicio',

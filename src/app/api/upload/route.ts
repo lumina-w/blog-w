@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { fmt } from '@/i18n/format';
 import { getT } from '@/i18n/server';
-import { apiUser, jsonError, rateLimitedResponse } from '@/lib/api';
+import { apiUser, jsonError, rateLimitedResponse, rejectCrossOrigin } from '@/lib/api';
 import { optimizeImage } from '@/lib/image-optimization';
 import { detectImageType, IMAGE_MIME, MAX_IMAGE_BYTES, parseImageKind } from '@/lib/image-type';
 import { LIMITS, rulesFor } from '@/lib/rate-limit';
@@ -16,6 +16,8 @@ const mb = (bytes: number) => `${Math.round(bytes / (1024 * 1024))} MB`;
  * declare el navegador.
  */
 export async function POST(request: NextRequest) {
+  const crossOrigin = await rejectCrossOrigin(request);
+  if (crossOrigin) return crossOrigin;
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
   const limited = await rateLimitedResponse(rulesFor('upload', LIMITS.upload, { userId: user.id }));

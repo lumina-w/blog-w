@@ -1,5 +1,7 @@
 # API de Blog W
 
+> Última actualización: 2026-10-01
+
 Referencia de las rutas de `src/app/api/*/route.ts` y de las server actions.
 Si agregas o cambias una ruta, actualiza este archivo (lo pide `CLAUDE.md`).
 
@@ -16,13 +18,20 @@ Si agregas o cambias una ruta, actualiza este archivo (lo pide `CLAUDE.md`).
 - **Sesión:** cookie de NextAuth (JWT). Las rutas marcadas *sesión* responden
   `401 {"error":"Inicia sesión para continuar."}` (en inglés, `"Sign in to continue."`) sin ella. Una cuenta suspendida
   o con una sesión revocada cuenta como sin sesión.
+- **Origen:** todo `POST`, `PATCH` y `DELETE` de `/api`, salvo `/api/auth/*`,
+  rechaza las peticiones que vienen de otro sitio con `403 {"error":"Solicitud
+  bloqueada: el origen no está permitido."}` (en inglés, la misma frase
+  traducida). Ver [SECURITY](SECURITY.md#verificación-de-origen).
+- **Caché:** las respuestas de `/api/*` llevan `Cache-Control: private, no-store`
+  y una CSP cerrada.
 - **Errores:** `{"error": "<mensaje en el idioma de la persona>"}` con el código HTTP que
-  corresponda (400 datos no válidos, 401 sin sesión, 403 sin permiso, 404 no
+  corresponda (400 datos no válidos, 401 sin sesión, 403 sin permiso u origen no
+  permitido, 404 no
   existe, 413 archivo muy pesado, 415 tipo no permitido, 429 límite de
   frecuencia, 502/503 servicio externo).
 - **Límite de frecuencia:** al pasarse responde `429` con la cabecera
   `Retry-After` (segundos) y `{"error":"Demasiados intentos. Vuelve a intentarlo
-  en N minutos."}` (o `"Too many attempts. Try again in N minutes."`). La tabla completa está en el [README](../README.md#límites-de-frecuencia).
+  en N minutos."}` (o `"Too many attempts. Try again in N minutes."`). La tabla completa está en [SECURITY](SECURITY.md#límites-de-frecuencia).
 - **Permisos** se leen de la base en cada request (`getCurrentUser()`), no del
   token. La admin es la cuenta con el correo de `ADMIN_EMAIL`.
 
@@ -81,8 +90,8 @@ existe. Un id de traducción se resuelve a su original; una vez publicado, el
 ### `DELETE /api/posts/{id}`
 
 *Sesión, autor o admin.* Borra el post con sus comentarios, likes y guardados,
-y su traducción.
-**200** `{ "ok": true }`.
+y su traducción. Límite `remove`: 60 por hora por cuenta (compartido con los
+demás `DELETE`). **200** `{ "ok": true }`.
 
 ## Comentarios
 
@@ -107,22 +116,23 @@ comentario vive en el original y se ve en las dos.
 
 ### `DELETE /api/comments/{id}`
 
-*Sesión, autor o admin.* Borra el comentario y sus respuestas. **200**
-`{ "ok": true }`.
+*Sesión, autor o admin.* Borra el comentario y sus respuestas. Límite `remove`:
+60 por hora por cuenta. **200** `{ "ok": true }`.
 
 ## Reacciones y seguimiento
 
 Todas *sesión*. Son idempotentes: repetir un `POST` responde `200 {"ok":true}`
-sin duplicar, y un `DELETE` de algo que no existe también.
+sin duplicar, y un `DELETE` de algo que no existe también. Todos los `DELETE`
+comparten el límite `remove`: 60 por hora por cuenta (`429` al pasarse).
 
 | Ruta | Cuerpo | Límite | Respuesta |
 |---|---|---|---|
 | `POST /api/likes` | `{ "postId" }` | 60 por hora | 201 al crear, 200 si ya existía; 404 si el post no está publicado |
-| `DELETE /api/likes` | `{ "postId" }` | — | 200 |
+| `DELETE /api/likes` | `{ "postId" }` | 60 por hora (`remove`) | 200 |
 | `POST /api/favorites` | `{ "postId" }` | 30 por hora | ídem. Es el "Guardar". Notifica a la autora dentro del blog y por correo |
-| `DELETE /api/favorites` | `{ "postId" }` | — | 200 |
-| `POST /api/follow/{userId}` | — | 30 por hora | 201/200; 400 si es la propia cuenta; 404 si no existe |
-| `DELETE /api/follow/{userId}` | — | — | 200 |
+| `DELETE /api/favorites` | `{ "postId" }` | 60 por hora (`remove`) | 200 |
+| `POST /api/follow/{userId}` | sin cuerpo | 30 por hora | 201/200; 400 si es la propia cuenta; 404 si no existe |
+| `DELETE /api/follow/{userId}` | sin cuerpo | 60 por hora (`remove`) | 200 |
 
 ## Búsqueda
 
@@ -141,12 +151,31 @@ Público. 120 por minuto por IP.
 
 ### `POST /api/newsletter`
 
-Público. 5 por hora por IP. Cuerpo `{ "email" }`. Agrega el contacto a la lista
-`BREVO_NEWSLETTER_LIST_ID`. **200** `{ "ok": true }`; **400** correo no válido;
-**503** si la newsletter no está configurada; **502** si Brevo falla.
+Pública (no pide sesión). 5 por hora por IP. Cuerpo `{ "email" }`. Agrega el
+contacto a la lista de Brevo del idioma de la persona: `BREVO_NEWSLETTER_LIST_ID`
+(español) o `BREVO_NEWSLETTER_LIST_ID_EN` (inglés). **200** `{ "ok": true }`;
+**400** correo no válido; **503** si la lista de ese idioma no está
+configurada; **502** si Brevo falla.
 
 El envío de posts a la lista lo hace la admin desde `/admin#newsletter` (server
-action, ver abajo).
+action, ver abajo): cada post va a la lista de su propio idioma.
+
+## Idioma
+
+### `GET /api/locale`
+
+Público. Lo usa el middleware, no la UI: lleva a un post a su versión en otro
+idioma, porque el slug cambia con el idioma y el middleware no toca la base.
+
+| Query | Descripción |
+|---|---|
+| `to` | Idioma destino (`es` o `en`) |
+| `from` | Idioma del slug actual (`es` o `en`) |
+| `slug` | Slug del post en el idioma `from` (letras, números y guiones, hasta 120) |
+
+**307** a la versión publicada en `to` o, si no existe, al post actual, y guarda
+`to` en la cookie `lang` en los dos casos. **400** `{"error":"Invalid parameters"}`
+si falta un parámetro o no es válido.
 
 ## Imágenes
 
@@ -204,6 +233,7 @@ listan por qué hacen y quién puede.
 | `sendPasswordCodeAction` | Sesión | Solo cuentas sin contraseña (OAuth): manda al correo de la cuenta un código de 8 caracteres alfanuméricos, válido 10 minutos. 3 por hora |
 | `changePasswordAction` | Sesión | Con contraseña: pide la actual, cambia y cierra todas las sesiones, incluida esta. Sin contraseña: pide el código del correo y crea la primera contraseña, sin cerrar sesiones |
 | `approvePost`, `rejectPost`, `toggleFeatured` | Admin | Aprobar, devolver con nota y destacar posts |
+| `retranslatePostAction` | Admin | Traduce de nuevo un post original publicado (crea o actualiza su versión en el otro idioma) y espera el resultado. Necesita `ANTHROPIC_API_KEY`. 10 por hora |
 | `approveComment`, `rejectComment` | Admin | Resolver comentarios retenidos |
 | `createInvitationAction`, `revokeInvitation` | Admin | Invitaciones de 7 días (el link se muestra una vez) |
 | `suspendUser`, `reactivateUser` | Admin | Suspender (con motivo interno) o reactivar una cuenta; nunca la de `ADMIN_EMAIL` |
@@ -212,11 +242,15 @@ listan por qué hacen y quién puede.
 
 ## Rutas de contenido
 
+Cómo se arman el sitemap, el robots, el `llms.txt` y los feeds:
+[SEO](SEO.md).
+
 | Ruta | Descripción |
 |---|---|
 | `GET /feed.xml`, `GET /en/feed.xml` | RSS con los 30 posts más recientes en ese idioma |
 | `GET /sitemap.xml` | Home, categorías, páginas legales, productos, posts y autores, una entrada por idioma con sus `hreflang` |
-| `GET /robots.txt` | Bloquea `/api/` y las rutas de cuenta, escritura, notificaciones, acceso y búsqueda, en español y en inglés |
+| `GET /robots.txt` | Bloquea `/api/` y las rutas privadas, en español y en inglés, con reglas explícitas para crawlers de IA |
+| `GET /llms.txt` | Guía estática para modelos de lenguaje (`public/llms.txt`) |
 | `GET /productos`, `GET /en/products` | TerraCore y OKroot a nivel de producto |
 | `GET /?page=N&category=SLUG` | Home paginado y filtrado; 404 si `page` no existe |
 | `GET /categoria/{id}`, `GET /en/category/{slug}` (`?page=N&sort=recent\|popular\|long-read`) | Categoría paginada y ordenada; 404 si `page` no existe |

@@ -7,7 +7,8 @@ import { useT } from '@/i18n/client';
 
 export function ShareCard({ title, url }: { title: string; url: string }) {
   const { show, toast } = useToast();
-  const t = useT().post;
+  const all = useT();
+  const t = all.post;
   const u = encodeURIComponent(url);
   const text = encodeURIComponent(title);
 
@@ -39,6 +40,7 @@ export function ShareCard({ title, url }: { title: string; url: string }) {
         {links.map(({ label, Icon, href }) => (
           <a key={label} className="icon-btn" href={href} target="_blank" rel="noopener noreferrer">
             <Icon size={14} /> {label}
+            <span className="sr-only"> ({all.common.newTab})</span>
           </a>
         ))}
         <button className="icon-btn" onClick={shareInstagram}>

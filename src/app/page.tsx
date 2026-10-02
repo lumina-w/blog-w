@@ -8,7 +8,7 @@ import { IconArrowRight } from '@/components/icons';
 import { JsonLd } from '@/components/JsonLd';
 import { Newsletter } from '@/components/Newsletter';
 import Link from '@/i18n/client';
-import { pluralize } from '@/i18n/format';
+import { fmt, pluralize } from '@/i18n/format';
 import { localizedMetadata } from '@/i18n/seo';
 import { absoluteUrl, getT } from '@/i18n/server';
 import { CATEGORIES, getCategoryBySlug } from '@/lib/categories';
@@ -21,13 +21,26 @@ import {
   getPublishedAuthors,
   getPublishedPosts,
 } from '@/lib/posts';
-import { SITE } from '@/lib/site';
+import { blogJsonLd, IN_LANGUAGE } from '@/lib/seo';
+import { SITE, SITE_URL } from '@/lib/site';
 
 type SearchParams = Promise<{ page?: string; category?: string }>;
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
   const { t, locale } = await getT();
-  return { description: t.seo.siteDescription, ...localizedMetadata(locale, '/') };
+  const params = await searchParams;
+  const cat = getCategoryBySlug(params.category ?? '');
+  const page = parsePage(params.page);
+  // El home filtrado por categoría repite la página de esa categoría: su canonical es esa página.
+  if (cat) {
+    const copy = t.categories[cat.id];
+    return { title: copy.name, description: copy.blurb, ...localizedMetadata(locale, `/category/${cat.slug}${page > 1 ? `?page=${page}` : ''}`) };
+  }
+  return {
+    ...(page > 1 && { title: fmt(t.seo.page, { page }) }),
+    description: t.seo.siteDescription,
+    ...localizedMetadata(locale, page > 1 ? `/?page=${page}` : '/'),
+  };
 }
 
 export default async function HomePage({ searchParams }: { searchParams: SearchParams }) {
@@ -57,15 +70,14 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
   return (
     <>
       <JsonLd
-        data={{
-          '@context': 'https://schema.org',
-          '@type': 'Blog',
+        data={blogJsonLd({
+          siteUrl: SITE_URL,
+          mainSite: SITE.mainSite,
           name: `${SITE.name} · ${SITE.brand}`,
           description: t.seo.siteDescription,
           url: absoluteUrl('/', locale),
-          inLanguage: locale,
-          publisher: { '@type': 'Organization', name: SITE.brand, url: SITE.mainSite },
-        }}
+          inLanguage: IN_LANGUAGE[locale],
+        })}
       />
       <section className="home-hero">
         <div className="container home-hero__inner">
@@ -105,7 +117,7 @@ export default async function HomePage({ searchParams }: { searchParams: SearchP
             <section className="featured">
               <div className="featured__grid">
                 <Link className="featured__cover" href={`/posts/${featured.slug}`} aria-label={featured.title}>
-                  <CoverArt cover={featured.coverArt} image={featured.cover} alt={featured.title} />
+                  <CoverArt cover={featured.coverArt} image={featured.cover} priority sizes="(min-width: 900px) 55vw, 100vw" />
                 </Link>
                 <div className="featured__copy">
                   <div className="eyebrow-row" style={{ gap: '10px' }}>

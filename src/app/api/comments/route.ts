@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { fmt } from '@/i18n/format';
 import { getT } from '@/i18n/server';
-import { apiUser, jsonError, rateLimitedResponse, readJson } from '@/lib/api';
+import { apiUser, jsonError, rateLimitedResponse, readJson, rejectCrossOrigin } from '@/lib/api';
 import { notifyCommentHeld, notifyCommentPublished } from '@/lib/comments';
 import { MAX_COMMENT_LENGTH } from '@/lib/constants';
 import { db } from '@/lib/db';
@@ -12,6 +12,8 @@ import { LIMITS, rulesFor } from '@/lib/rate-limit';
 import { interactionId } from '@/lib/translations';
 
 export async function POST(request: NextRequest) {
+  const crossOrigin = await rejectCrossOrigin(request);
+  if (crossOrigin) return crossOrigin;
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
   const limited = await rateLimitedResponse(rulesFor('comment', LIMITS.comment, { userId: user.id }));

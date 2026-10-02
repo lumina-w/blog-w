@@ -19,7 +19,7 @@ export function PostCard({ post, size = 'default' }: { post: PostSummary; size?:
   return (
     <article className={`post-card ${size === 'lg' ? 'post-card--lg' : ''}`} onClick={() => router.push(href)}>
       <div className="post-card__cover">
-        <CoverArt cover={post.coverArt} image={post.cover} alt={post.title} />
+        <CoverArt cover={post.coverArt} image={post.cover} />
       </div>
       <div className="post-card__body">
         <Link

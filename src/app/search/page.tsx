@@ -50,7 +50,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           </p>
           <div style={{ marginTop: '32px' }}>
             <SearchBar initialQuery={q} />
-            <div className="search-page__count">
+            <div className="search-page__count" role="status" aria-live="polite">
               {ql ? pluralize(ts.count, results.length, { q }) : ts.hint}
             </div>
           </div>
@@ -83,6 +83,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 ))}
               </div>
             </div>
+          )}
+          {results.length > 0 && (
+            <h2 className="sr-only">{ts.resultsHeading}</h2>
           )}
           {results.length > 0 && (
             <div className="post-list">

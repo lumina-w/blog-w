@@ -56,6 +56,7 @@ export function Newsletter() {
                 placeholder={tn.placeholder}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
                 required
               />
               <button type="submit" disabled={status === 'sending' || status === 'sent'}>
@@ -68,6 +69,9 @@ export function Newsletter() {
                 )}
               </button>
             </form>
+            <span className="sr-only" role="status" aria-live="polite">
+              {status === 'sent' ? tn.subscribed : ''}
+            </span>
             {status === 'error' && (
               <p className="newsletter__status" role="alert">
                 {message}

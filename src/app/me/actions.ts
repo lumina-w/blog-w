@@ -35,6 +35,10 @@ export async function updateProfileAction(_prev: FormState, formData: FormData):
   const user = await getCurrentUser();
   if (!user) return { error: a.sessionExpired };
 
+  // También frena sondear nombres de usuario ocupados (el mensaje no cambia).
+  const blocked = await checkRateLimits(rulesFor('updateProfile', LIMITS.updateProfile, { userId: user.id }));
+  if (blocked) return { error: await rateLimitText(blocked) };
+
   const name = field(formData, 'name', 80);
   const username = normalizeUsername(field(formData, 'username', 40));
   const headline = field(formData, 'headline', 80);

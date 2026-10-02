@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { fmt } from '@/i18n/format';
 import { getT } from '@/i18n/server';
-import { apiUser, jsonError, rateLimitedResponse } from '@/lib/api';
+import { apiUser, jsonError, rateLimitedResponse, rejectCrossOrigin } from '@/lib/api';
 import { sendFollowNotification } from '@/lib/brevo';
 import { localeOf } from '@/lib/comments';
 import { db } from '@/lib/db';
@@ -11,7 +11,9 @@ import { LIMITS, rulesFor } from '@/lib/rate-limit';
 
 type Params = { params: Promise<{ userId: string }> };
 
-export async function POST(_request: NextRequest, { params }: Params) {
+export async function POST(request: NextRequest, { params }: Params) {
+  const crossOrigin = await rejectCrossOrigin(request);
+  if (crossOrigin) return crossOrigin;
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
   const limited = await rateLimitedResponse(rulesFor('follow', LIMITS.follow, { userId: user.id }));
@@ -47,9 +49,13 @@ export async function POST(_request: NextRequest, { params }: Params) {
   return NextResponse.json({ ok: true }, { status: 201 });
 }
 
-export async function DELETE(_request: NextRequest, { params }: Params) {
+export async function DELETE(request: NextRequest, { params }: Params) {
+  const crossOrigin = await rejectCrossOrigin(request);
+  if (crossOrigin) return crossOrigin;
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
+  const limited = await rateLimitedResponse(rulesFor('remove', LIMITS.remove, { userId: user.id }));
+  if (limited) return limited;
 
   const { userId } = await params;
   await db.follow.deleteMany({ where: { followerId: user.id, followingId: userId } });

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 
 import { Avatar } from '@/components/Avatar';
+import { JsonLd } from '@/components/JsonLd';
 import { FollowButton } from '@/components/FollowButton';
 import { IconGithub, IconLinkedin, IconPen, IconRSS, IconShare } from '@/components/icons';
 import { Newsletter } from '@/components/Newsletter';
@@ -11,10 +12,11 @@ import Link from '@/i18n/client';
 import { fmt } from '@/i18n/format';
 import { toPublicPath } from '@/i18n/paths';
 import { localizedMetadata } from '@/i18n/seo';
-import { getLocale, getT } from '@/i18n/server';
+import { absoluteUrl, getLocale, getT } from '@/i18n/server';
 import { db, publicAuthorSelect } from '@/lib/db';
 import { initials, yearOf } from '@/lib/format';
 import { getPublishedPosts } from '@/lib/posts';
+import { breadcrumbJsonLd, httpsUrlOrNull, IN_LANGUAGE, profilePageJsonLd, truncateDescription } from '@/lib/seo';
 import { getCurrentUser } from '@/lib/session';
 
 type Links = { website?: string; linkedin?: string; github?: string; x?: string };
@@ -28,11 +30,21 @@ type Params = Promise<{ username: string }>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { username } = await params;
   const [user, locale, { t }] = await Promise.all([getProfile(username), getLocale(), getT()]);
-  if (!user) return { title: t.post.profileNotFoundTitle };
+  if (!user) return { title: t.post.profileNotFoundTitle, robots: { index: false } };
+  const description = truncateDescription(user.bio ?? fmt(t.seo.authorFallback, { name: user.name }));
+  const seo = localizedMetadata(locale, `/profile/${user.username}`);
+  const image = httpsUrlOrNull(user.avatar);
   return {
     title: user.name,
-    description: user.bio ?? undefined,
-    ...localizedMetadata(locale, `/profile/${user.username}`),
+    description,
+    ...seo,
+    openGraph: {
+      ...seo.openGraph,
+      type: 'profile',
+      title: user.name,
+      description,
+      ...(image && { images: [{ url: image, alt: user.name }] }),
+    },
   };
 }
 
@@ -69,8 +81,28 @@ export default async function ProfilePage({ params }: { params: Params }) {
   const website = safeUrl(links.website);
   const minutes = posts.reduce((s, p) => s + p.readMinutes, 0);
 
+  const profileUrl = absoluteUrl(`/profile/${user.username}`, locale);
+
   return (
     <>
+      <JsonLd
+        data={profilePageJsonLd({
+          url: profileUrl,
+          inLanguage: IN_LANGUAGE[locale],
+          name: user.name,
+          description: user.bio,
+          jobTitle: user.headline,
+          image: httpsUrlOrNull(user.avatar),
+          sameAs: [linkedin, github, website].filter((u): u is string => Boolean(u)),
+          dateCreated: user.createdAt.toISOString(),
+        })}
+      />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: t.nav.home, url: absoluteUrl('/', locale) },
+          { name: user.name, url: profileUrl },
+        ])}
+      />
       <section className="section-hero">
         <div className="container">
           <div className="section-hero__kicker">{tp.kicker}</div>
@@ -95,16 +127,19 @@ export default async function ProfilePage({ params }: { params: Params }) {
                 {linkedin && (
                   <a className="icon-btn plain" href={linkedin} target="_blank" rel="noopener noreferrer">
                     <IconLinkedin size={14} /> LinkedIn
+                    <span className="sr-only"> ({t.common.newTab})</span>
                   </a>
                 )}
                 {github && (
                   <a className="icon-btn plain" href={github} target="_blank" rel="noopener noreferrer">
                     <IconGithub size={14} /> GitHub
+                    <span className="sr-only"> ({t.common.newTab})</span>
                   </a>
                 )}
                 {website && (
                   <a className="icon-btn plain" href={website} target="_blank" rel="noopener noreferrer">
                     <IconShare size={14} /> {tp.website}
+                    <span className="sr-only"> ({t.common.newTab})</span>
                   </a>
                 )}
                 <a className="icon-btn plain" href={toPublicPath('/feed.xml', locale)}>

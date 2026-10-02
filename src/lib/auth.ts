@@ -110,7 +110,7 @@ if (process.env.GITHUB_ID && process.env.GITHUB_SECRET) {
 if (process.env.LINKEDIN_CLIENT_ID && process.env.LINKEDIN_CLIENT_SECRET) {
   // "Sign In with LinkedIn using OpenID Connect": el provider por defecto de
   // NextAuth v4 usa la API v2 anterior, que LinkedIn ya no habilita para apps
-  // nuevas. Ver README > LinkedIn.
+  // nuevas. Ver docs/ENVIRONMENT.md > LinkedIn.
   oauthProviders.push(
     LinkedInProvider({
       clientId: process.env.LINKEDIN_CLIENT_ID,

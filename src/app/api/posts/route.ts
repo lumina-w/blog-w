@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { getT } from '@/i18n/server';
-import { apiUser, jsonError, rateLimitedResponse, readJson } from '@/lib/api';
+import { apiUser, jsonError, rateLimitedResponse, readJson, rejectCrossOrigin } from '@/lib/api';
 import { paginate, parsePage } from '@/lib/pagination';
 import { countPublishedPosts, getPublishedPosts } from '@/lib/posts';
 import { parseAction, parsePostInput } from '@/lib/post-input';
@@ -19,6 +19,8 @@ export async function GET(request: NextRequest) {
 
 /** Crea un post. Cualquier cuenta puede; solo admin publica sin revisión. */
 export async function POST(request: NextRequest) {
+  const crossOrigin = await rejectCrossOrigin(request);
+  if (crossOrigin) return crossOrigin;
   const { t, locale } = await getT();
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
