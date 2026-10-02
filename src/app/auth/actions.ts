@@ -33,10 +33,16 @@ function field(formData: FormData, name: string): string {
 }
 
 /** Mensaje de "demasiados intentos" si la IP o el correo pasaron su límite, o null. */
-async function limitedMessage(action: keyof typeof LIMITS, email: string | null): Promise<string | null> {
-  const spec = LIMITS[action] as { perIp?: readonly [number, number]; perEmail?: readonly [number, number] };
+async function limitedMessage(
+  action: keyof typeof LIMITS,
+  email: string | null,
+  options: { skipIp?: boolean } = {},
+): Promise<string | null> {
   const blocked = await checkRateLimits(
-    rulesFor(action, spec, { ip: await getRequestIp(), email: email ?? undefined }),
+    rulesFor(action, LIMITS[action], {
+      ip: options.skipIp ? undefined : await getRequestIp(),
+      email: email ?? undefined,
+    }),
   );
   return blocked ? rateLimitText(blocked) : null;
 }
@@ -108,8 +114,10 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
   }
 
   if (existing?.emailVerified) {
-    // No se revela en pantalla que el correo ya tiene cuenta.
-    return { ok: true, message: a.genericSent };
+    // No se revela que el correo ya tiene cuenta: misma respuesta que el
+    // registro nuevo (y sin correo, que quien lo tiene ya puede entrar o
+    // recuperar la clave).
+    return { ok: true, message: fmt(a.verificationSent, { email }) };
   }
 
   // Un registro anterior sin verificar se reemplaza: gana el último, y la
@@ -133,11 +141,18 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
 /** Activa la cuenta: token del correo + contraseña de la cuenta. */
 export async function verifyEmailAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const { t } = await getT();
-  const token = field(formData, 'token');
-  const password = String(formData.get('password') ?? '');
+  const token = field(formData, 'token').slice(0, 200);
+  const password = String(formData.get('password') ?? '').slice(0, 1000);
+
+  // Por IP antes de tocar la base y por cuenta en cuanto el token dice cuál es:
+  // sin esto, con un link válido se puede adivinar la contraseña sin freno.
+  const ipLimited = await limitedMessage('verifyEmail', null);
+  if (ipLimited) return { error: ipLimited };
 
   const email = await peekToken('verify', token);
   if (!email) return { error: t.auth.actions.verifyLinkInvalid };
+  const emailLimited = await limitedMessage('verifyEmail', email, { skipIp: true });
+  if (emailLimited) return { error: emailLimited };
 
   const user = await db.user.findUnique({ where: { email } });
   if (!user || !(await verifyPassword(password, user.passwordHash))) {
@@ -189,9 +204,12 @@ export async function forgotPasswordAction(_prev: FormState, formData: FormData)
 
 export async function resetPasswordAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const { t } = await getT();
-  const token = field(formData, 'token');
+  const token = field(formData, 'token').slice(0, 200);
   const password = String(formData.get('password') ?? '');
   const confirm = String(formData.get('confirm') ?? '');
+
+  const ipLimited = await limitedMessage('resetPassword', null);
+  if (ipLimited) return { error: ipLimited };
 
   const pwError = passwordProblem(password, t);
   if (pwError) return { error: pwError };

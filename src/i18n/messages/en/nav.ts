@@ -1,7 +1,7 @@
 import type { nav as es } from '../es/nav';
 
 export const nav: typeof es = {
-  brandAria: 'Lúmina W, main site',
+  brandAria: 'Lúmina W, main site (opens in a new tab)',
   brandName: 'Lúmina W',
   blog: 'Blog',
   blogAria: 'Blog, home',

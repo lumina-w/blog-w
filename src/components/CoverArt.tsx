@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import type { ReactNode } from 'react';
 
 import type { CoverSpec } from '@/lib/cover';
@@ -6,11 +7,16 @@ type Props = {
   cover: CoverSpec;
   /** Imagen de portada real; si no hay, se dibuja el arte geométrico. */
   image?: string | null;
+  /** Vacío (por defecto) si la portada es decorativa, como en las tarjetas que ya llevan el título al lado. */
   alt?: string;
+  /** Solo la imagen que es el LCP de la página: se carga sin esperar y con prioridad alta. */
+  priority?: boolean;
+  /** `sizes` de la imagen optimizada (portadas locales), según el ancho que ocupa en el layout. */
+  sizes?: string;
 };
 
 /* Arte geométrico por tipo, portado del prototipo (components.jsx > CoverArt). */
-export function CoverArt({ cover, image, alt = '' }: Props) {
+export function CoverArt({ cover, image, alt = '', priority = false, sizes = '(min-width: 1000px) 33vw, (min-width: 720px) 50vw, 100vw' }: Props) {
   const palette = cover.palette;
   const onDark = palette === 'dark' || palette === 'blue';
   const stroke = onDark ? 'rgba(255,255,255,0.18)' : 'rgba(15,15,18,0.12)';
@@ -243,10 +249,22 @@ export function CoverArt({ cover, image, alt = '' }: Props) {
     <div className={`cover cover--${palette}${image ? ' cover--image' : ''}`}>
       <div className="cover__layer">
         {image ? (
-          // Portadas subidas por autores: dominio arbitrario y tamaño
-          // desconocido, next/image necesitaría ambos.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img className="cover__img" src={image} alt={alt} loading="lazy" />
+          image.startsWith('/') && !image.startsWith('//') ? (
+            // Portadas locales (public/images): next/image las sirve redimensionadas y en WebP/AVIF.
+            <Image className="cover__img" src={image} alt={alt} fill sizes={sizes} priority={priority} />
+          ) : (
+            // Portadas subidas por autores: dominio arbitrario y tamaño
+            // desconocido, next/image necesitaría ambos.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              className="cover__img"
+              src={image}
+              alt={alt}
+              loading={priority ? 'eager' : 'lazy'}
+              fetchPriority={priority ? 'high' : 'auto'}
+              decoding="async"
+            />
+          )
         ) : (
           (arts[cover.kind] ?? arts['geometric-w'])
         )}

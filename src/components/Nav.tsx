@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { signOut } from 'next-auth/react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -11,6 +12,7 @@ import {
 } from '@/components/icons';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { NavSearch } from '@/components/NavSearch';
+import { useMenu } from '@/components/useMenu';
 import Link, { useInternalPathname, useLocalizePath, useT } from '@/i18n/client';
 import { fmt } from '@/i18n/format';
 import { CATEGORIES } from '@/lib/categories';
@@ -31,9 +33,10 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
   const tn = t.nav;
   const localize = useLocalizePath();
   const [scrolled, setScrolled] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const menu = useMenu();
+  const { close: closeMenu } = menu;
+  const toggleRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 8);
@@ -44,23 +47,21 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
 
   // Cierra menús al navegar.
   useEffect(() => {
-    setMenuOpen(false);
+    closeMenu();
     setMobileOpen(false);
-  }, [pathname]);
+  }, [pathname, closeMenu]);
 
+  // Menú móvil: Escape lo cierra y devuelve el foco al botón que lo abrió.
   useEffect(() => {
-    if (!menuOpen) return;
-    const onClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setMobileOpen(false);
+      toggleRef.current?.focus();
     };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
-    document.addEventListener('mousedown', onClick);
     document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onClick);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [menuOpen]);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mobileOpen]);
 
   const logout = () => signOut({ callbackUrl: localize('/') });
   const isCategory = (slug: string) => pathname === `/category/${slug}`;
@@ -77,8 +78,7 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
               rel="noopener noreferrer"
               aria-label={tn.brandAria}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/logo-mark.png" alt="" />
+              <Image src="/brand/logo-mark.png" alt="" width={41} height={26} loading="eager" />
               <span className="nav__wordmark">{tn.brandName}</span>
             </a>
             <span className="nav__sep" />
@@ -115,23 +115,25 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
                   <IconBell size={15} />
                   {unread > 0 && <span className="nav__badge">{unread > 99 ? '99+' : unread}</span>}
                 </Link>
-                <div className="nav__user nav__cta-desktop" ref={menuRef}>
+                <div className="nav__user nav__cta-desktop" ref={menu.rootRef} onKeyDown={menu.onKeyDown}>
                   <button
+                    ref={menu.triggerRef}
                     className="nav__avatar-btn"
-                    onClick={() => setMenuOpen((o) => !o)}
+                    onClick={() => menu.setOpen((o) => !o)}
                     aria-haspopup="menu"
-                    aria-expanded={menuOpen}
+                    aria-expanded={menu.open}
+                    aria-controls="nav-account-menu"
                     aria-label={tn.accountMenu}
                   >
                     {user.avatar ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={user.avatar} alt="" referrerPolicy="no-referrer" />
+                      <img src={user.avatar} alt="" width={32} height={32} decoding="async" referrerPolicy="no-referrer" />
                     ) : (
                       user.initials
                     )}
                   </button>
-                  {menuOpen && (
-                    <div className="nav__menu" role="menu">
+                  {menu.open && (
+                    <div className="nav__menu" id="nav-account-menu" role="menu" aria-label={tn.accountMenu}>
                       <div className="nav__menu-head">
                         <div className="nav__menu-name">{user.name}</div>
                         <div className="nav__menu-user">@{user.username}</div>
@@ -171,9 +173,11 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
             <LanguageSwitch className="nav__cta-desktop" />
 
             <button
+              ref={toggleRef}
               className="nav__icon-btn nav__toggle"
               onClick={() => setMobileOpen((o) => !o)}
               aria-expanded={mobileOpen}
+              aria-controls="nav-mobile"
               aria-label={mobileOpen ? tn.closeMenu : tn.openMenu}
             >
               {mobileOpen ? <IconClose size={16} /> : <IconMenu size={16} />}
@@ -182,7 +186,7 @@ export function Nav({ user, unread }: { user: NavUser | null; unread: number }) 
         </div>
 
         {mobileOpen && (
-          <div className="nav__mobile">
+          <div className="nav__mobile" id="nav-mobile">
             <div className="container">
               <nav className="nav__mobile-links" aria-label={tn.menuAria}>
                 <Link href="/" className={pathname === '/' ? 'active' : ''}>

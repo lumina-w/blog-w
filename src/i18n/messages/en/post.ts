@@ -15,6 +15,8 @@ export const post: typeof es = {
     back: 'Back to the blog',
     readTime: '{n} min read',
     tocLabel: 'In this post',
+    updated: 'Updated on {date}',
+    aboutAuthor: 'About the author',
     allPosts: 'See all their posts',
     related: 'Keep reading',
     share: 'Share',

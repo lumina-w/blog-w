@@ -1849,3 +1849,21 @@ button:disabled, button:disabled:hover, button:disabled:active { transform: none
   .btn-primary:hover, .btn-secondary:hover, .icon-btn:hover, .btn-primary:active, .btn-secondary:active,
   .btn-ghost:active, .icon-btn:active, .comment__action:active, .chip:active { transform: none; }
 }
+
+/* ============================================================
+   Accesibilidad: salto al contenido y foco programático.
+   Solo se agregan reglas; el diseño existente no cambia.
+   ============================================================ */
+.skip-link {
+  position: fixed; left: 16px; top: 8px; z-index: 1000;
+  padding: 10px 16px;
+  background: var(--brand-dark); color: #fff;
+  font-family: var(--font-body); font-size: 14px; font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus, .skip-link:focus-visible {
+  transform: none; color: #fff; text-decoration: underline;
+  outline: 2px solid #fff; outline-offset: -4px;
+}
+#main-content:focus { outline: none; }

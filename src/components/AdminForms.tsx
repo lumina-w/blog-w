@@ -56,7 +56,7 @@ export function InvitationForm() {
     <form className="form-grid" onSubmit={onSubmit} style={{ gap: '12px' }}>
       <FormNotice error={state.error} />
       {state.ok && state.message && (
-        <div className="notice">
+        <div className="notice" role="status">
           {fmt(t.createdFor, { email: state.email ?? '' })}
           <div style={{ display: 'flex', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
             <input

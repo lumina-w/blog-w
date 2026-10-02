@@ -34,6 +34,7 @@ export const home: typeof es = {
     posts: { one: 'post', other: 'posts' },
     authors: { one: 'author', other: 'authors' },
     minutes: { one: 'minute in total', other: 'minutes in total' },
+    listHeading: 'Posts in this category',
     sortLabel: 'Sort',
     sort: { recent: 'Recent', popular: 'Most read', 'long-read': 'Long reads' },
     viewGrid: 'Grid view',
@@ -53,6 +54,7 @@ export const home: typeof es = {
     noResultsHint: 'Try shorter words or browse a category.',
     placeholder: 'Type your query…',
     aria: 'Search',
+    resultsHeading: 'Results',
   },
   card: {
     save: 'Save',
