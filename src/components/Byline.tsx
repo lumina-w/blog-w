@@ -28,7 +28,7 @@ export function Byline({ author, date, readMinutes, size = 'sm' }: Props) {
           {author.name}
         </Link>
         <span className="byline__meta">
-          {date && fmtDate(date, locale)}
+          {date && <time dateTime={date}>{fmtDate(date, locale)}</time>}
           {readMinutes != null && ` · ${fmt(t.readMin, { n: readMinutes })}`}
         </span>
       </span>

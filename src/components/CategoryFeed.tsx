@@ -65,6 +65,7 @@ export function CategoryFeed({ posts, basePath, sort, page, totalPages }: Props)
 
       <section className="section">
         <div className="container">
+          <h2 className="sr-only">{t.category.listHeading}</h2>
           {posts.length === 0 ? (
             <p className="empty">{t.feed.empty}</p>
           ) : view === 'grid' ? (

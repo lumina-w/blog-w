@@ -14,7 +14,7 @@ export function PostRow({ post }: { post: PostSummary }) {
   return (
     <article className="post-row" onClick={() => router.push(href)}>
       <div className="post-row__cover">
-        <CoverArt cover={post.coverArt} image={post.cover} alt={post.title} />
+        <CoverArt cover={post.coverArt} image={post.cover} />
       </div>
       <div className="post-row__copy">
         <div className="post-row__cat">{post.categoryName}</div>
@@ -26,7 +26,7 @@ export function PostRow({ post }: { post: PostSummary }) {
         <p className="post-row__excerpt">{post.excerpt}</p>
       </div>
       <div className="post-row__meta">
-        {fmtDate(post.date, locale)}
+        <time dateTime={post.date}>{fmtDate(post.date, locale)}</time>
         <br />
         {fmt(t.readMin, { n: post.readMinutes })} · {post.comments}{' '}
         {pluralize(t.comments, post.comments)}

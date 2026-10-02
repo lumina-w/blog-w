@@ -1,24 +1,21 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+> Última actualización: 2026-10-01
+
+Guía para agentes que trabajan en este repo. Para humanos, empieza por
+[`README.md`](README.md).
 
 ## Qué es
 
-Blog oficial de Lúmina W (studio de software en Medellín), en `blog.luminaw.co`.
-IA, diseño y desarrollo de producto, con comunidad: cuentas, likes, guardados,
-comentarios threaded, perfiles y follow. Cualquier cuenta escribe posts, pero
-solo se publican cuando la admin (`ADMIN_EMAIL`) los aprueba. La admin también
-suspende o elimina cuentas y envía los posts por newsletter. Contenido
-persistido en Postgres (Supabase) como Markdown; las imágenes, en Supabase
-Storage.
+Blog oficial de Lúmina W (studio de software en Medellín), en
+`blog.luminaw.co`. IA, diseño y desarrollo de producto, en español e inglés, con
+comunidad: cuentas, likes, guardados, comentarios, perfiles y follow. Cualquier
+cuenta escribe posts y la admin (`ADMIN_EMAIL`) los aprueba antes de publicarlos.
+Next.js 15 + Prisma + Supabase + NextAuth, desplegado en Vercel. Arquitectura,
+base de datos y rutas están en [`docs/`](#documentación); no se repiten aquí.
 
-**Stack actual.** Next.js 15 + Prisma + Supabase + NextAuth, desplegado en
-Vercel. El sitio anterior era Astro + Decap CMS; de él quedan las imágenes de
-`public/images/`, el video de `public/videos/`, los 3 posts originales (hoy en
-`content/posts/`) y los commits viejos del CMS. El diseño visual actual viene
-del handoff de Claude Design (`blog/index.html` y sus archivos), no del sitio
-anterior. Si encuentras otra referencia al stack anterior, o una inconsistencia
-entre este archivo y el código, señálala en vez de asumir.
+Si encuentras una referencia al stack anterior (Astro + Decap CMS) o una
+inconsistencia entre un `.md` y el código, señálala en vez de asumir.
 
 ## Comandos
 
@@ -30,32 +27,16 @@ entre este archivo y el código, señálala en vez de asumir.
 | `npm run lint` | ESLint |
 | `npm test` | Tests unitarios (vitest) |
 | `npx prisma generate` | Regenera el cliente de Prisma tras tocar `schema.prisma` |
-| `npx prisma migrate dev` | Aplica el schema a la base de datos local |
+| `npx prisma migrate dev --name <descripcion>` | Crea y aplica una migración local |
 
-`npm run build`, `npm run lint` y `npm test` son la verificación real: córrelas
-siempre antes de dar por buena una tarea. Una tarea se considera terminada
-cuando las tres pasan sin errores. Los tests viven junto al código
-(`src/**/*.test.ts`); `src/lib/rate-limit.db.test.ts` prueba el limitador
-contra Postgres y solo corre con `TEST_DATABASE_URL` definida (en CI se omite).
-
+Una tarea está terminada cuando `npm run build`, `npm run lint` y `npm test`
+pasan sin errores ni warnings. Córrelas siempre antes de dar algo por bueno. Los
+tests viven junto al código (`src/**/*.test.ts`); los que necesitan Postgres
+solo corren con `TEST_DATABASE_URL` (ver [`docs/TESTING.md`](docs/TESTING.md)).
 Node 20+.
 
-## Runner de CI: efímero `[self-hosted, build, lumina-w]`
-
-Los jobs de CI y automatización corren en runners JIT efímeros de la org `lumina-w` sobre el
-build VPS (VPS A). Un listener (`gha-listener-lumina-w.service`, usuario de sistema
-`gha-runner`, Docker rootless) registra un runner de un solo uso por job dentro de un
-contenedor `--rm` sin volúmenes, sin el socket de Docker del host, con `cap-drop ALL` y
-`no-new-privileges`. Un job a la vez: los jobs de todos los repos de la org comparten una
-fila. Los workflows compartidos de `lumina-w/agents` reciben el runner por su input
-`runner-label: '["self-hosted", "build", "lumina-w"]'`.
-
-| Migrado a `[self-hosted, build, lumina-w]` | Sigue en `ubuntu-latest` | Por qué |
-|---|---|---|
-| `ci.yml` → `build`; `pr-title.yml`, `validate-pr-base.yml`; `commit-lint.yml`; `promote-dev-to-stg.yml`; `automerge-dev.yml`, `delete-merged-branches.yml`, `claude.yml`, `claude-code-review.yml` | |  |
-
-Un job solo puede ir al runner efímero si no necesita daemon Docker (`services:`,
-`container:`, actions que hacen `docker run`, builds de imagen) ni `sudo`/`apt-get`.
+Sin confirmación puedes correr `dev`, `build`, `lint`, `prisma generate` y los de
+solo lectura (`git status`, `git log`, `git diff`, `ls`, `find`, `grep`, `cat`).
 
 ## Git
 
@@ -69,43 +50,34 @@ Un job solo puede ir al runner efímero si no necesita daemon Docker (`services:
 
 ### Notas de este repo
 
-- **`main` es producción.** Vercel hace deploy a producción en cada push a
-  `main`, así que el PR `stg -> main` es el gate final y lo mergea solo
-  Valentina.
-- **CI en cada PR** (`.github/workflows/ci.yml`, job `Lint & build`):
-  `npm ci`, `npm run lint`, `npm test` y `npm run build`. Son los mismos
-  comandos que definen una tarea terminada (ver Comandos).
-- Los commits `[ADDING] --slug` / `[UPDATING] --slug` del log viejo los
-  generaba Decap CMS (`git-gateway`) en el sitio Astro. Ya no aplican desde la
-  migración a Next.js; no es un patrón a imitar.
-
-### Agentes
-
-- **Claude Code** (esta herramienta): planea, decide y revisa, y pasa la
-  construcción repetitiva a Codex (ver "Reparto con Codex"), siguiendo el flujo
-  de ramas de arriba. Corre `build` y `lint` antes de cada commit, nunca
-  commitea en rojo.
-- **Claude Docs / otros conectores**: si se usan para documentación o
-  reportes fuera del código, no tocan este repo directamente; cualquier
-  contenido que deba vivir acá (este archivo, `README.md`, etc.) lo escribe
-  Claude Code como cualquier otro cambio, vía PR.
+- **`main` es producción.** Vercel despliega en cada push a `main`, así que el PR
+  `stg -> main` es el gate final y lo mergea solo Valentina.
+- **CI en cada PR** (`.github/workflows/ci.yml`): job `Lint & build` (`npm ci`,
+  lint, test, build) y job `gitleaks` (escaneo de secretos).
+- **Los commits `[ADDING] --slug` / `[UPDATING] --slug`** del log viejo eran de
+  Decap CMS (sitio Astro). Ya no aplican: no los imites.
+- **`npm run build` no toca la base** (sin `DATABASE_URL` en CI): por eso el
+  layout es `force-dynamic`. No agregues nada al build que la necesite.
+- **Vercel usa `vercel-build`**, no `build`: en producción corre
+  `prisma migrate deploy` y `node prisma/import-posts.mjs`, y en los previews
+  solo compila. Detalle en [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 ### Proceso de PR
 
-Todo PR contra `dev` (o contra `stg`/`main` en una promoción) debe tener,
-antes de pedir merge:
+Todo PR contra `dev` (o contra `stg`/`main` en una promoción) debe tener, antes
+de pedir merge:
 
 - [ ] `npm run build` pasa sin errores
 - [ ] `npm run lint` pasa sin errores ni warnings
 - [ ] `npm test` pasa sin errores
-- [ ] Si el PR toca `schema.prisma`, la migración correspondiente está
-      generada y corrida (`npx prisma migrate dev --name <descripcion>`)
-- [ ] Claude Code Review (u otro review automático configurado en CI) sin
-      hallazgos bloqueantes
+- [ ] Si toca `schema.prisma`, la migración está generada y corrida
+      (`npx prisma migrate dev --name <descripcion>`)
+- [ ] Los `.md` afectados están actualizados, con su fecha (ver
+      [Documentación](#documentación))
+- [ ] Claude Code Review (u otro review automático) sin hallazgos bloqueantes
 
-El merge a `dev` no pide aprobación manual: lo hace `automerge-dev.yml` cuando
-los checks requeridos pasan (ver Shared git flow). `stg -> main` sí lo mergea
-Valentina a mano.
+El merge a `dev` lo hace `automerge-dev.yml` cuando los checks requeridos pasan;
+`stg -> main` lo mergea Valentina a mano.
 
 ### Deploy
 
@@ -115,248 +87,85 @@ Valentina a mano.
 | `stg` | Preview de staging en Vercel, si está configurado como entorno |
 | `dev` | Preview de integración en Vercel por cada push, si está configurado |
 
-Vercel genera un preview deploy automático por PR abierto; no hace falta
-configurarlo a mano salvo que cambie la integración del repo.
+Vercel genera además un preview por cada PR abierto.
 
-**Migraciones y posts por archivo solo en producción.** `package.json` tiene un
-script `vercel-build` que Vercel usa automático en vez de `build`, sin
-configurar nada en el dashboard. Corre `prisma migrate deploy` contra
-`DIRECT_URL` y después `node prisma/import-posts.mjs` solo cuando `VERCEL_ENV`
-es `production` (el deploy de `main`), y luego `next build`, así que producción
-nunca queda con schema desactualizado. El importador sincroniza
-`content/posts/<idioma>/*.md` con la tabla `Post` (ver `docs/CONTENT.md`).
-Los previews (PRs, `dev`, `stg`) solo compilan: una migración de un PR sin
-mergear no toca ninguna base, y el preview no necesita `DIRECT_URL` para
-compilar. Sin `DATABASE_URL`/`DIRECT_URL`, el deploy de producción falla a
-propósito. `npm run build` (el que corre CI) sigue sin tocar la base de datos,
-a propósito: no tiene `DATABASE_URL`/`DIRECT_URL` configurados como secret y no
-debería necesitarlos para verificar que el código compila (por eso el layout es
-`force-dynamic`).
+### Runner de CI
+
+Los jobs de CI y automatización corren en runners efímeros JIT de la org
+`lumina-w` sobre el build VPS, con la etiqueta `[self-hosted, build, lumina-w]`:
+un runner de un solo uso por job, en un contenedor sin el socket de Docker del
+host, y un job a la vez para toda la org. Los workflows compartidos de
+`lumina-w/agents` lo reciben por su input `runner-label`.
+
+| Workflow | Job | Runner |
+|---|---|---|
+| `ci.yml` | `build` (Lint & build) | `[self-hosted, build, lumina-w]` |
+| `ci.yml` | `gitleaks` | `[self-hosted, build, lumina-w]` |
+| `pr-title.yml`, `validate-pr-base.yml`, `commit-lint.yml` | los tres | `[self-hosted, build, lumina-w]` |
+| `promote-dev-to-stg.yml`, `automerge-dev.yml`, `delete-merged-branches.yml` | los tres | `[self-hosted, build, lumina-w]` |
+| `claude.yml`, `claude-code-review.yml` | los dos | `[self-hosted, build, lumina-w]` |
+
+Ningún job sigue en `ubuntu-latest`. Un job solo puede ir al runner efímero si
+no necesita daemon Docker (`services:`, `container:`, `docker run`, builds de
+imagen) ni `sudo`/`apt-get`.
 
 ## Seguridad
 
-Los secrets (`DATABASE_URL`, `DIRECT_URL`, `NEXTAUTH_SECRET`, credenciales
-OAuth de Google/GitHub/LinkedIn, `SUPABASE_SERVICE_ROLE_KEY`, `BREVO_API_KEY`,
-`ADMIN_EMAIL`) viven en `.env.local` (no versionado) y en las env vars de Vercel
-en producción. `.env.local.example` documenta las variables requeridas sin
-valores reales; que siga así.
+Reglas que no se rompen al tocar auth, contenido o rutas. El porqué y el
+mecanismo de cada una están en [`docs/SECURITY.md`](docs/SECURITY.md).
 
-Reglas que no se rompen al tocar auth o contenido:
-
-- Los permisos (admin, autoría) se leen de la base con `getCurrentUser()`
-  (`src/lib/session.ts`), nunca del JWT. Esa función devuelve null para una
-  cuenta suspendida y para un token cuya versión de sesión (`sv`) ya no coincide
-  con `User.sessionVersion`; cambiar o restablecer la contraseña sube ese
-  número. Quien agregue otra forma de leer la sesión debe pasar por ella.
-- El cuerpo de un post es Markdown que pasa por `rehype-sanitize`
-  (`MarkdownBody`). No agregues `dangerouslySetInnerHTML` ni amplíes el schema
-  de sanitize sin motivo. Los comentarios no admiten HTML. La única excepción es
-  `JsonLd` (datos estructurados), que escapa `<` porque incluye texto de usuarios.
-- Los tokens de verificación, reset e invitación se guardan hasheados
-  (SHA-256); el token plano solo viaja en el link.
-- Un OAuth solo entra si el proveedor confirma el correo como verificado
-  (`signIn` en `src/lib/auth.ts`); es lo que hace seguro
-  `allowDangerousEmailAccountLinking`.
-- Nunca incluyas `author: true` a secas en una consulta que llegue a un client
-  component o a una respuesta HTTP: usa `publicAuthorSelect` (`src/lib/db.ts`),
-  porque el `User` completo trae `email` y `passwordHash`.
-- Toda acción que envíe correo, acepte credenciales o escriba contenido pasa por
-  el limitador (`src/lib/rate-limit.ts`, tabla `RateLimit`; límites en `LIMITS`).
-  Una ruta o server action nueva de ese tipo debe usarlo (`rateLimitedResponse`
-  en API routes, `checkRateLimits` en server actions).
-- Los comentarios pasan por `moderateComment` (`src/lib/moderation.ts`): un
-  comentario retenido solo lo ven su autora y la admin, y no se responde a él.
-- Toda subida de imagen pasa por `POST /api/upload`: exige sesión, limita
-  frecuencia y verifica el tipo por los bytes (`detectImageType`,
-  `src/lib/image-type.ts`), nunca por la extensión ni el `Content-Type`. Solo
-  JPG, PNG, WebP y GIF: un SVG puede llevar scripts. La service role key solo se
-  usa en `src/lib/storage.ts`, en el server.
-- El HTML de un correo de newsletter escapa todo texto de usuario y solo pinta
-  portadas `https` (`src/lib/newsletter.ts`); Brevo exige el link de baja
-  (`{{ unsubscribe }}`).
-- La traducción automática (`src/lib/translate.ts`) manda el contenido de un post
-  publicado a la API de Anthropic con `ANTHROPIC_API_KEY` (solo en el server). El
-  contenido va como datos, nunca como instrucciones, y la respuesta se valida y
-  se recorta a los límites de un post; el Markdown traducido pasa por el mismo
-  `rehype-sanitize` al mostrarse. La política de privacidad lo declara.
-- Google Analytics 4 no se carga hasta que la persona acepta las cookies (`CookieConsent`); sin
-  `NEXT_PUBLIC_GA_MEASUREMENT_ID` no hay GA4 ni aviso. No agregues otro script de terceros fuera de ese flujo.
-- Las acciones de la admin (`src/app/admin/actions.ts`) llaman a
-  `requireAdminAction()`. Nunca actúes sobre la cuenta de `ADMIN_EMAIL` desde el
-  panel de usuarios.
-
-Si conectás Supabase desde el marketplace nativo de Vercel, la integración
-arma sus propias env vars (`POSTGRES_URL`, `POSTGRES_PRISMA_URL`, etc.) con
-nombres que Prisma no lee. Hay que agregar `DATABASE_URL` (pooled, puerto
-6543) y `DIRECT_URL` (directa, puerto 5432) a mano con esos mismos valores,
-copiados del connection string real.
-
-## Base de datos
-
-PostgreSQL vía Supabase, con Prisma como ORM. El schema vive en
-`prisma/schema.prisma`: `User` (con `username` único, `passwordHash` opcional, contadores de bloqueo,
-`suspendedAt`/`suspendedReason`, `sessionVersion` y `locale`), `Post` (Markdown, `status`: `draft`, `pending`,
-`published`, `rejected`; `lang` y slug único por idioma, `translationOfId` hacia el
-original, `cover`/`coverTranslated`/`coverHasText`; `featured`, `tags`, `reviewNote`, `newsletterSentAt` y
-`newsletterCampaignId`), `Comment` (threaded
-vía `parentId`; `status`: `published`, `pending`, `rejected`, con
-`moderationReason` y `moderatedAt`), `RateLimit` (contadores del limitador), `Like`, `Favorite` (el "Guardar"), `Follow`, `Notification`
-(con `message` y `link` ya resueltos), `Invitation` (guarda el hash del token),
-más `Account`/`Session`/`VerificationToken` para NextAuth (este último también
-guarda los tokens de verificación y reset, con `identifier` `verify:<email>` o
-`reset:<email>`). Tras tocar el schema corre `npx prisma generate` y
-`npx prisma migrate dev --name <descripcion>`.
-
-El datasource usa dos conexiones: `DATABASE_URL` (pooled vía pgbouncer, la
-usa la app en runtime) y `DIRECT_URL` (directa, la usan `prisma migrate`, el
-seed y `vercel-build`; pgbouncer en modo transacción no soporta los prepared
-statements que necesitan las migraciones).
-
-## Comandos permitidos sin confirmación
-
-Los de la tabla de arriba (`dev`, `build`, `lint`, `prisma generate`) y comandos
-de solo lectura (`git status`, `git log`, `git diff`, `ls`, `find`, `grep`,
-`cat`).
-
-## Stack
-
-| Capa | Tecnología |
-|---|---|
-| Framework | Next.js 15 (App Router), TypeScript |
-| Estilos | CSS del design system en `globals.css` + Tailwind CSS 4 (sin preflight) |
-| Base de datos | PostgreSQL (Supabase) vía Prisma ORM |
-| Auth | NextAuth.js: email y contraseña, Google, GitHub, LinkedIn |
-| Contenido | Markdown (GFM) con `react-markdown`, `remark-gfm`, `rehype-raw`, `rehype-sanitize` |
-| Storage | Supabase Storage: portadas, fotos de perfil e imágenes de los posts (`src/lib/storage.ts`) |
-| Email | Brevo: verificación, reset, notificaciones y newsletter (una lista por idioma) |
-| Analítica | Vercel Web Analytics (sin cookies) y Google Analytics 4 solo con consentimiento (`src/lib/analytics.ts`, `CookieConsent`); ver README |
-| Idiomas | Español (sin prefijo) e inglés (`/en`), rutas traducidas por middleware; traducción automática de posts con la API de Anthropic. Ver `docs/I18N.md` |
-| Deploy | Vercel |
-
-## Arquitectura
-
-**App Router en `src/app/`.** `page.tsx` (home), `posts/[slug]` (artículo),
-`category/[id]`, `profile/[username]` (autor, por `username` no por `id`),
-`search`, `products` (TerraCore y OKroot a nivel de producto, datos en `src/lib/products.ts`, imágenes en `public/images/products/`), `write` y `write/[id]` (editor), `me` (cuenta: mis posts, guardados,
-perfil, contraseña), `notifications`, `admin` (aprobación de posts y comentarios,
-destacado, newsletter, invitaciones, solo `ADMIN_EMAIL`), `admin/users`
-(usuarios: buscar, suspender, eliminar), `privacy` y `terms`, `auth/*`
-(signin, register, verify, forgot, reset, invite/[token]), `feed.xml`,
-`sitemap.ts` y `robots.ts` (dinámicos; no hay `public/robots.txt`, chocaría con
-`robots.ts`). Las API routes viven en `src/app/api/*/route.ts`: `posts`,
-`posts/[id]`, `comments`, `comments/[id]`, `likes`, `favorites`,
-`follow/[userId]`, `search`, `newsletter`, `upload` y `auth/[...nextauth]`.
-Registro, verificación, perfil y panel admin usan server actions
-(`src/app/**/actions.ts`). Cada ruta está documentada en `docs/API.md`: al
-cambiar o agregar una, actualízalo.
-
-**Idiomas.** Todo el blog va en español (rutas sin prefijo y en español:
-`/articulos/mi-post`) e inglés (`/en/...`, rutas en inglés: `/en/posts/my-post`).
-Las páginas viven en `src/app` con nombres en inglés (la ruta *interna*); el
-middleware traduce lo que escribe el navegador y pasa el idioma en una cabecera.
-En el código las rutas se escriben siempre en su forma interna y se localizan
-con el `Link` de `@/i18n/client`, `useLocalizedRouter()` y `redirectTo()`; los
-textos viven en `src/i18n/messages/{es,en}/` (el español es la fuente de verdad y
-el inglés se tipa con él). Un post tiene `lang`, y al publicarse se traduce solo
-al otro idioma (`src/lib/translations.ts`); likes, guardados y comentarios
-viven en el post original y se comparten. Cualquier página, correo o mensaje
-nuevo debe salir en los dos idiomas. Detalle y reglas en `docs/I18N.md`.
-
-**Auth.** `src/lib/auth.ts` configura NextAuth con `PrismaAdapter` (con
-`createUser`, `getUserByEmail` y `linkAccount` sobrescritos porque el `User`
-exige `username` y usa `avatar` en vez de `image`), sesión JWT y cuatro formas
-de entrar: credenciales (bcrypt, bloqueo de 15 minutos tras 5 intentos; una
-cuenta suspendida no entra) y los
-providers Google, GitHub y LinkedIn (OpenID Connect), estos tres con
-`allowDangerousEmailAccountLinking`. Solo se registran los providers con sus
-variables definidas. El registro con contraseña crea la cuenta sin verificar y
-manda un link por Brevo; se activa en `/auth/verify` con el link más la
-contraseña. La invitación (`/admin` genera el link, `/auth/invite/[token]` lo
-consume) solo precarga el correo y lo da por verificado; no da permisos extra.
-El JWT guarda `sv` (la `sessionVersion` de la cuenta al iniciar sesión); cambiar
-o restablecer la contraseña la sube y cierra todas las sesiones abiertas.
-Detalle en el README, sección Auth.
-
-**Publicación.** Cualquier cuenta escribe en `/write`. "Enviar a revisión" deja
-el post en `pending` y notifica a la admin dentro del blog; la admin aprueba o
-devuelve (con nota) desde `/admin` y el autor recibe una notificación. No hay
-correos en ese flujo. Editar un post publicado lo devuelve a `pending`. La admin
-publica directo. La lógica vive en `src/lib/post-write.ts` y la validación pura
-en `src/lib/post-input.ts`. Los comentarios retenidos se aprueban o rechazan en
-`/admin#comentarios` (`src/app/admin/actions.ts`); los avisos de un comentario
-publicado salen de `src/lib/comments.ts`.
-
-**Imágenes, usuarios y newsletter.** `POST /api/upload` sube a Supabase Storage
-(`<idUsuario>/<cover|avatar|inline>/<uuid>.<ext>`, 4 MB o 2 MB en avatares);
-JPG, PNG y WebP se corrigen por orientación, se limitan por dimensión y se
-guardan como WebP; los GIF se conservan para mantener su animación.
-`ImageUpload` es el botón que usan el editor y `/me`. `/admin/users` suspende,
-reactiva y elimina cuentas (al eliminar se borran también sus archivos de
-Storage). `/admin#newsletter` manda la prueba o crea y envía la campaña de Brevo
-de un post publicado (`sendNewsletterAction`; el HTML sale de
-`buildNewsletterHtml`). La newsletter puede tener su propio remitente
-(`BREVO_NEWSLETTER_SENDER_EMAIL`/`_NAME`, resuelto en `src/lib/senders.ts`); el
-resto de los correos usa `BREVO_SENDER_EMAIL`/`_NAME`. Home y categorías se paginan en la base
-(`src/lib/pagination.ts`, `Pagination`): el filtro y el orden viajan en la URL
-con `category` y `sort`.
-
-**Componentes.** `Nav`, `PostCard`, `PostRow`, `Comments`, `PostEditor` y los
-formularios son client components; las páginas son server components que
-consultan Prisma directo (`src/lib/db.ts`, `src/lib/posts.ts`). El estado del
-lector (qué posts guardó o dio like) llega desde el layout al `ViewerProvider`.
-En el nav, "Lúmina W" lleva a `SITE.mainSite` (luminaw.co) y "Blog" al inicio del blog: son productos distintos.
-El nav, el footer y el `ViewerProvider` salen de la base en cada request
-(`export const dynamic = 'force-dynamic'` en `layout.tsx`).
-
-**Alias `@/`** apunta a `src/` (`tsconfig.json`). Úsalo en imports en vez de
-rutas relativas.
-
-**Tema.** El diseño viene del handoff de Claude Design y se respeta al pixel.
-`src/styles/globals.css` trae los tokens (`--brand-blue #407bff`,
-`--brand-dark #1b1f28`, `--brand-light #dee9ff`, fondo `#fafafa`, radios 0/2/4,
-cero sombras) y las clases del prototipo (`.nav`, `.post-card`, `.prose`...)
-portadas tal cual; las pantallas que el diseño no cubre (auth, editor, cuenta,
-admin) usan las mismas primitivas, al final del archivo. Tipografías: Cabinet
-Grotesk (display) y Switzer (cuerpo) desde Fontshare, cargadas en el `<head>`
-de `layout.tsx`. Tailwind se importa sin preflight a propósito. No hay
-`tailwind.config.ts` con la paleta.
-
-## Contenido
-
-Los posts se crean y editan desde `/write` o como archivos (ver abajo). Categorías
-válidas (`src/lib/categories.ts`, `CATEGORIES`): `ia`, `producto`, `diseno`,
-`desarrollo`, `seguridad`. Estado: `draft`, `pending`, `published` o `rejected`;
-solo se listan los `published`, ordenados por `publishedAt` descendente. El slug
-se genera automático desde el título (`slugify` en `src/lib/utils.ts`,
-normaliza acentos), es único por idioma y se congela una vez publicado. El read time se calcula on
-the fly desde el body (`calculateReadTime`, mínimo 3 min), no se persiste. Los
-encabezados `##` y `###` arman la tabla de contenidos (`extractToc`).
-
-Un post también puede vivir como archivo en `content/posts/<idioma>/<slug>.md`
-(un archivo por idioma; frontmatter, imágenes y reglas en `docs/CONTENT.md`).
-`prisma/import-posts.mjs` lo sincroniza con la base en el deploy de `main`:
-crea o actualiza por (idioma, slug), y el archivo manda sobre lo que se edite
-en el blog. `src/lib/post-file.test.ts` los valida en CI. Los 3 posts originales
-(`bienvenida`/`welcome`, `terracore`, `portal-olvidado-pentesting-dockerlabs`/
-`forgotten-portal-pentesting-dockerlabs`) viven ahí. Sus URLs viejas redirigen
-a la versión en español (`next.config.ts` y el middleware).
-
-Sin portada se dibuja el arte geométrico del diseño (`CoverArt`, `coverFor` en
-`src/lib/cover.ts`); los tres posts migrados no tienen. El campo de portada
-acepta una imagen subida, una URL `https://` o una ruta `/images/...`. Las
-imágenes de marca (logo, iconos) viven en `public/`.
+- Lee permisos (admin, autoría) con `getCurrentUser()`, nunca del JWT.
+- No agregues `dangerouslySetInnerHTML` ni amplíes el schema de `rehype-sanitize`; la única excepción es `JsonLd`.
+- Guarda tokens de verificación, reset e invitación hasheados; el plano solo viaja en el link.
+- Acepta un OAuth solo si el proveedor confirma el correo como verificado.
+- Nunca incluyas `author: true` a secas en una consulta que llegue al cliente: usa `publicAuthorSelect`.
+- Toda ruta o server action que envíe correo, acepte credenciales o escriba contenido pasa por el limitador.
+- Toda ruta de `/api` que mute (POST, PATCH, DELETE) llama a `rejectCrossOrigin`, salvo `/api/auth/*`.
+- Pasa los comentarios por `moderateComment`; no se responde a uno retenido.
+- Sube imágenes solo por `POST /api/upload`; la service role key vive solo en `src/lib/storage.ts`.
+- Escapa todo texto de usuario en el HTML de la newsletter y mantén `{{ unsubscribe }}`.
+- Manda a Anthropic solo contenido ya publicado, como datos, y valida la respuesta.
+- No cargues scripts de terceros fuera del flujo de consentimiento ni sin ajustar la CSP.
+- Llama a `requireAdminAction()` en cada acción de la admin y nunca actúes sobre la cuenta de `ADMIN_EMAIL`.
+- Nunca pongas secretos en el código ni en los `.md`: van en `.env.local` y se documentan sin valor en `.env.local.example`.
 
 ## Restricciones
 
-- No metas la paleta ni las fuentes en `tailwind.config.ts`: el tema vive en
-  `globals.css`.
+- El tema vive en `src/styles/globals.css`. `tailwind.config.ts` solo declara
+  `content`: no metas ahí la paleta ni las fuentes.
 - No cambies el diseño por tu cuenta: los estilos del prototipo se portan tal
-  cual. Si algo del diseño no encaja, señálalo.
-- El copy del sitio va en español e inglés: todo texto nuevo se agrega a los dos diccionarios (`docs/I18N.md`).
-- No hagas push ni merge directo a `main`, `stg` ni `dev` (ver sección Git):
-  `main` dispara deploy a producción.
+  cual. Si algo no encaja, señálalo ([`DESIGN.md`](DESIGN.md)).
+- Todo texto nuevo del sitio va en español e inglés, en los dos diccionarios
+  ([`docs/I18N.md`](docs/I18N.md)). Las rutas se escriben en su forma interna.
+- Usa el alias `@/` (apunta a `src/`) en vez de rutas relativas.
+- No hagas push ni merge directo a `main`, `stg` ni `dev`.
 - No corras comandos destructivos (`rm -rf`, `git reset --hard`, `git push
   --force`) sin confirmación explícita.
+
+## Documentación
+
+Cada PR actualiza los `.md` que su cambio toque y la línea
+`> Última actualización: AAAA-MM-DD` de cada uno. No repitas un dato entre
+archivos: vive en uno solo y los demás lo enlazan.
+
+| Si tu cambio toca | Actualiza |
+|---|---|
+| Rutas de `src/app`, capas, auth, publicación, newsletter, analítica | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
+| `prisma/schema.prisma`, migraciones, importador | [`docs/DATABASE.md`](docs/DATABASE.md) |
+| `src/app/api/**`, `actions.ts` | [`docs/API.md`](docs/API.md) |
+| Límites, cabeceras, CSP, permisos, dependencias | [`docs/SECURITY.md`](docs/SECURITY.md) |
+| Una variable de entorno (y `.env.local.example`) | [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md) |
+| Workflows, ramas, `vercel-build`, checklist de producción | [`docs/DEPLOY.md`](docs/DEPLOY.md) |
+| Tests o forma de probar | [`docs/TESTING.md`](docs/TESTING.md) |
+| Versionado o proceso de release | [`docs/RELEASING.md`](docs/RELEASING.md) |
+| Cualquier cambio visible para quien usa el blog | [`docs/CHANGELOG.md`](docs/CHANGELOG.md) |
+| Metadata, sitemap, robots, `llms.txt`, feeds, JSON-LD | [`docs/SEO.md`](docs/SEO.md) |
+| Componentes interactivos, colores, foco | [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md) |
+| Idiomas, rutas traducidas, textos | [`docs/I18N.md`](docs/I18N.md) |
+| `content/posts`, banners, imágenes de posts | [`docs/CONTENT.md`](docs/CONTENT.md) |
+| Tokens, componentes del design system | [`DESIGN.md`](DESIGN.md) |
+| Prioridades, lo hecho o lo pendiente | [`ROADMAP.md`](ROADMAP.md) |
+| Comandos, estructura, requisitos | [`README.md`](README.md) |
 
 ## Reparto con Codex
 

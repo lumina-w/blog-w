@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { fmt } from '@/i18n/format';
 import { getT } from '@/i18n/server';
-import { apiUser, jsonError, rateLimitedResponse, readJson } from '@/lib/api';
+import { apiUser, jsonError, rateLimitedResponse, readJson, rejectCrossOrigin } from '@/lib/api';
 import { sendFavoriteNotification } from '@/lib/brevo';
 import { localeOf, localizedPost } from '@/lib/comments';
 import { db } from '@/lib/db';
@@ -11,6 +11,8 @@ import { LIMITS, rulesFor } from '@/lib/rate-limit';
 import { interactionId } from '@/lib/translations';
 
 export async function POST(request: NextRequest) {
+  const crossOrigin = await rejectCrossOrigin(request);
+  if (crossOrigin) return crossOrigin;
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
   const limited = await rateLimitedResponse(rulesFor('favorite', LIMITS.favorite, { userId: user.id }));
@@ -54,8 +56,12 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const crossOrigin = await rejectCrossOrigin(request);
+  if (crossOrigin) return crossOrigin;
   const user = await apiUser();
   if (user instanceof NextResponse) return user;
+  const limited = await rateLimitedResponse(rulesFor('remove', LIMITS.remove, { userId: user.id }));
+  if (limited) return limited;
 
   const { t } = await getT();
   const { postId: requestedId } = await readJson<{ postId: string }>(request);

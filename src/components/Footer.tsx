@@ -1,3 +1,5 @@
+import Image from 'next/image';
+
 import { CookiePreferences } from '@/components/CookiePreferences';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { TrackedLink } from '@/components/TrackedLink';
@@ -18,14 +20,13 @@ export async function Footer({ authors }: { authors: AuthorSummary[] }) {
         <div className="footer__grid">
           <div className="footer__brand">
             <Link className="footer__mark" href="/">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/logo-mark.png" alt="" />
+              <Image src="/brand/logo-mark.png" alt="" width={41} height={26} />
               <span>{tf.brand}</span>
             </Link>
             <p className="footer__copy">{tf.copy}</p>
           </div>
           <div className="footer__col">
-            <h4>{tf.categories}</h4>
+            <h4 aria-level={2}>{tf.categories}</h4>
             <ul>
               {CATEGORIES.map((c) => (
                 <li key={c.id}>
@@ -35,7 +36,7 @@ export async function Footer({ authors }: { authors: AuthorSummary[] }) {
             </ul>
           </div>
           <div className="footer__col">
-            <h4>{tf.authors}</h4>
+            <h4 aria-level={2}>{tf.authors}</h4>
             <ul>
               {authors.map((a) => (
                 <li key={a.id}>
@@ -45,7 +46,7 @@ export async function Footer({ authors }: { authors: AuthorSummary[] }) {
             </ul>
           </div>
           <div className="footer__col">
-            <h4>{SITE.brand}</h4>
+            <h4 aria-level={2}>{SITE.brand}</h4>
             <ul>
               <li>
                 <TrackedLink
@@ -56,6 +57,7 @@ export async function Footer({ authors }: { authors: AuthorSummary[] }) {
                   params={{ product: 'luminaw', location: 'footer', content_language: locale }}
                 >
                   {tf.mainSite}
+                  <span className="sr-only"> ({t.common.newTab})</span>
                 </TrackedLink>
               </li>
               <li>
@@ -70,13 +72,15 @@ export async function Footer({ authors }: { authors: AuthorSummary[] }) {
                     event="product_link_click"
                     params={{ product: p.name.toLowerCase(), location: 'footer', content_language: locale }}
                   >
-                    {p.name} ↗
+                    {p.name} <span aria-hidden="true">↗</span>
+                    <span className="sr-only"> ({t.common.newTab})</span>
                   </TrackedLink>
                 </li>
               ))}
               <li>
                 <a href={SITE.whatsapp} target="_blank" rel="noopener noreferrer">
                   {tf.contact}
+                  <span className="sr-only"> ({t.common.newTab})</span>
                 </a>
               </li>
               <li>

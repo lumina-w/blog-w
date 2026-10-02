@@ -14,6 +14,8 @@ export const post = {
     back: 'Volver al blog',
     readTime: '{n} min de lectura',
     tocLabel: 'En este post',
+    updated: 'Actualizado el {date}',
+    aboutAuthor: 'Sobre la autoría',
     allPosts: 'Ver todos sus posts',
     related: 'Sigue leyendo',
     share: 'Compartir',

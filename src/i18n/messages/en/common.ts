@@ -1,6 +1,8 @@
 import type { common as es } from '../es/common';
 
 export const common: typeof es = {
+  skipLink: 'Skip to content',
+  newTab: 'opens in a new tab',
   cookies: {
     regionAria: 'Cookie notice',
     text: 'We use analytics cookies (Google Analytics) to understand how the blog is used. Essential cookies are always on.',
@@ -14,6 +16,7 @@ export const common: typeof es = {
     confirm: 'Confirm',
   },
   notFound: {
+    title: 'Page not found',
     before: 'There is',
     em: 'nothing',
     after: 'here.',

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 
 import { TrackedLink } from '@/components/TrackedLink';
 import Link from '@/i18n/client';
@@ -40,8 +41,13 @@ export default async function ProductsPage() {
             {products.map((p) => (
               <article key={p.id} className="product" id={p.id}>
                 <figure className="product__media">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.image} alt={fmt(p18n.imageAlt, { name: p.name })} width={1200} height={630} loading="lazy" />
+                  <Image
+                    src={p.image}
+                    alt={fmt(p18n.imageAlt, { name: p.name })}
+                    width={1200}
+                    height={630}
+                    sizes="(min-width: 1000px) 50vw, 100vw"
+                  />
                 </figure>
                 <div className="product__body">
                   <h2 className="product__name">{p.name}</h2>

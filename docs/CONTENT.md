@@ -1,11 +1,14 @@
 # Posts como archivos
 
+> Última actualización: 2026-10-01
+
 Además de `/write`, un post puede vivir como Markdown en
 `content/posts/<idioma>/<slug>.md`, con `<idioma>` = `es` o `en`. Es el camino
 para publicar vía PR (por ejemplo, desde la tarea programada de Claude) sin
 entrar al blog. Cada post se escribe en **los dos idiomas** (un archivo en
 `es/` y otro en `en/`): los posts por archivo no pasan por la traducción
-automática de `/write` (ver `docs/I18N.md`).
+automática de `/write` (ver [`I18N.md`](I18N.md)). Qué revisar para que un post se
+indexe bien: [`SEO.md`](SEO.md#checklist-para-un-post-nuevo).
 
 ## Cómo llega a la base
 
@@ -62,7 +65,7 @@ replaces: slug-anterior
 | `description` | sí | 10 a 300 caracteres |
 | `category` | sí | `ia`, `producto`, `diseno`, `desarrollo` o `seguridad`. Una sola: la del tema principal |
 | `tags` | no | Hasta 8, de máximo 30 caracteres. `[a, b]` o `a, b`. Traducidos en la versión en inglés |
-| `cover` | no | El banner del post: URL `https://` o ruta local `/...`. Distinto en cada idioma (`cover-es.webp` y `cover-en.webp`); si un archivo lo tiene, el otro también. Sin portada se dibuja el arte geométrico |
+| `cover` | no | El banner del post: URL `https://` o ruta local `/...`. Distinto en cada idioma (`cover-es.webp` y `cover-en.webp`); si un archivo lo tiene, el otro también. Sin portada se dibuja el arte geométrico (los tres posts migrados ya tienen la suya) |
 | `featured` | no | `true` o `false`. Si falta, una actualización no cambia el destacado |
 | `translationOf` | solo en la traducción | Slug del original, que debe existir en la otra carpeta |
 | `replaces` | no | Slug anterior de este post en la base: se renombra la fila existente (conserva likes y comentarios) en vez de crear otra. Se usó con los 3 posts del sitio anterior |
@@ -92,7 +95,7 @@ Los encabezados `##` y `###` arman la tabla de contenidos.
 - Formato: WebP de 1200 x 630, hasta unos 150 KB. Cada archivo apunta al suyo en
   su `cover`.
 - Los banners los genera Claude con `scripts/banners/generate.mjs` (ver
-  `scripts/banners/README.md`): dibuja el arte geométrico del post, escribe el
+  [`scripts/banners/README.md`](../scripts/banners/README.md)): dibuja el arte geométrico del post, escribe el
   titular en los dos idiomas y deja `cover-es.webp` y `cover-en.webp` en la
   carpeta del post, con el `cover` de los dos archivos, todo en el mismo PR.
 - Las demás imágenes del post (capturas, diagramas) las pone Valentina en la
@@ -138,8 +141,9 @@ Estándar, para que todos los banners se reconozcan como del blog:
 
 ## Estructura de un post
 
-Guía para quien escriba posts (incluida la tarea programada de Claude). Sale de
-los posts existentes (`welcome`, `terracore`, `forgotten-portal`).
+Guía editorial, no una regla que el código valide, para quien escriba posts
+(incluida la tarea programada de Claude). Sale de los posts existentes
+(`welcome`, `terracore`, `forgotten-portal`).
 
 - **Voz:** plural ("nosotros"), cercana, directa, sin filtro corporativo. Sin
   emojis ni rayas largas (em dash).

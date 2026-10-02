@@ -20,14 +20,15 @@ import type { Locale } from '@/i18n/config';
 import Link from '@/i18n/client';
 import { fmt } from '@/i18n/format';
 import { toPublicPath } from '@/i18n/paths';
-import { localizedMetadata } from '@/i18n/seo';
+import { DEFAULT_OG_IMAGES, localizedMetadata } from '@/i18n/seo';
 import { absoluteUrl, getLocale, getT } from '@/i18n/server';
 import { db, publicAuthorSelect } from '@/lib/db';
 import { getCategory } from '@/lib/categories';
 import { fmtDateLong, initials } from '@/lib/format';
 import { extractToc } from '@/lib/markdown';
-import { getPublishedPosts, summaryInclude, toSummary } from '@/lib/posts';
+import { categoryName, getPublishedPosts, summaryInclude, toSummary } from '@/lib/posts';
 import { getCurrentUser } from '@/lib/session';
+import { blogPostingJsonLd, breadcrumbJsonLd, IN_LANGUAGE, wasUpdated } from '@/lib/seo';
 import { DEFAULT_OG_IMAGE, SITE, SITE_URL } from '@/lib/site';
 import { interactionId, versionsOf } from '@/lib/translations';
 
@@ -74,7 +75,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const [{ slug }, locale] = await Promise.all([params, getLocale()]);
   const { t } = await getT();
   const post = await getPost(locale, slug);
-  if (!post || post.status !== 'published') return { title: t.post.notFoundTitle };
+  if (!post || post.status !== 'published') return { title: post ? post.title : t.post.notFoundTitle, robots: { index: false } };
   const paths = await getVersionPaths(post.id, post.translationOfId);
   const seo = localizedMetadata(locale, `/posts/${post.slug}`, paths);
   const image = post.cover ?? DEFAULT_OG_IMAGE;
@@ -92,9 +93,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       modifiedTime: post.updatedAt.toISOString(),
       authors: [post.author.name],
       ...(post.tags.length > 0 && { tags: post.tags }),
+      section: categoryName(post.category, locale),
       // El openGraph del post reemplaza al del layout, así que la imagen por
       // defecto se repite aquí cuando no hay portada.
-      images: [image],
+      images: post.cover ? [{ url: image, alt: post.title }] : DEFAULT_OG_IMAGES,
     },
     twitter: { card: 'summary_large_image', title: post.title, description: post.description, images: [image] },
   };
@@ -160,40 +162,42 @@ export default async function PostPage({ params }: { params: Params }) {
   return (
     <article className="article">
       {isPublished && (
-        <JsonLd
-          data={{
-            '@context': 'https://schema.org',
-            '@type': 'BlogPosting',
-            headline: post.title,
-            description: post.description,
-            inLanguage: locale === 'es' ? 'es-CO' : 'en',
-            url,
-            datePublished: (post.publishedAt ?? post.createdAt).toISOString(),
-            dateModified: post.updatedAt.toISOString(),
-            articleSection: summary.categoryName,
-            ...(post.tags.length > 0 && { keywords: post.tags.join(', ') }),
-            image: new URL(post.cover ?? DEFAULT_OG_IMAGE, SITE_URL).toString(),
-            mainEntityOfPage: { '@type': 'WebPage', '@id': url },
-            author: { '@type': 'Person', name: post.author.name, url: absoluteUrl(`/profile/${post.author.username}`, locale) },
-            ...(otherPath && {
-              [post.translationOfId ? 'translationOfWork' : 'workTranslation']: {
-                '@type': 'BlogPosting',
-                inLanguage: otherLang === 'es' ? 'es-CO' : 'en',
-                url: absoluteUrl(otherPath, otherLang),
-              },
-            }),
-            publisher: {
-              '@type': 'Organization',
-              name: SITE.brand,
-              url: SITE.mainSite,
-              logo: { '@type': 'ImageObject', url: `${SITE_URL}/brand/logo.webp` },
-            },
-          }}
-        />
+        <>
+          <JsonLd
+            data={blogPostingJsonLd({
+              siteUrl: SITE_URL,
+              mainSite: SITE.mainSite,
+              url,
+              headline: post.title,
+              description: post.description,
+              inLanguage: IN_LANGUAGE[locale],
+              datePublished: (post.publishedAt ?? post.createdAt).toISOString(),
+              dateModified: post.updatedAt.toISOString(),
+              image: new URL(post.cover ?? DEFAULT_OG_IMAGE, SITE_URL).toString(),
+              articleSection: summary.categoryName,
+              keywords: post.tags,
+              wordCount: post.body.trim().split(/\s+/).length,
+              author: { name: post.author.name, url: absoluteUrl(`/profile/${post.author.username}`, locale) },
+              blogUrl: absoluteUrl('/', locale),
+              publisherName: SITE.brand,
+              logoUrl: `${SITE_URL}/brand/logo.webp`,
+              translation: otherPath
+                ? { url: absoluteUrl(otherPath, otherLang), inLanguage: IN_LANGUAGE[otherLang], isTranslation: Boolean(post.translationOfId) }
+                : undefined,
+            })}
+          />
+          <JsonLd
+            data={breadcrumbJsonLd([
+              { name: t.nav.home, url: absoluteUrl('/', locale) },
+              { name: summary.categoryName, url: absoluteUrl(`/category/${getCategory(post.category)?.slug ?? 'ai'}`, locale) },
+              { name: post.title, url },
+            ])}
+          />
+        </>
       )}
       {publicPathEs && publicPathEn && <AlternateLinks links={{ es: publicPathEs, en: publicPathEn }} />}
       <ReadingProgress />
-      <div className="article__hero">
+      <header className="article__hero">
         <div className="container container--narrow">
           {!isPublished && (
             <div className="notice" style={{ marginBottom: '24px' }}>
@@ -209,7 +213,16 @@ export default async function PostPage({ params }: { params: Params }) {
             <Link className="tag" href={`/category/${getCategory(post.category)?.slug ?? 'ai'}`}>
               {summary.categoryName}
             </Link>
-            <span className="meta">{fmtDateLong(summary.date, locale)}</span>
+            <span className="meta">
+              <time dateTime={summary.date}>{fmtDateLong(summary.date, locale)}</time>
+            </span>
+            {isPublished && wasUpdated(post.publishedAt, post.updatedAt) && (
+              <span className="meta">
+                <time dateTime={post.updatedAt.toISOString()}>
+                  {fmt(tp.updated, { date: fmtDateLong(post.updatedAt.toISOString(), locale) })}
+                </time>
+              </span>
+            )}
             <span className="meta">
               <IconClock size={12} stroke={2} style={{ marginRight: '4px', verticalAlign: 'middle' }} />{' '}
               {fmt(tp.readTime, { n: summary.readMinutes })}
@@ -222,10 +235,10 @@ export default async function PostPage({ params }: { params: Params }) {
             {isPublished && <ArticleActions postId={postId} likes={summary.likes} title={post.title} url={url} />}
           </div>
         </div>
-      </div>
+      </header>
 
       <div className="article__cover">
-        <CoverArt cover={summary.coverArt} image={post.cover} alt={post.title} />
+        <CoverArt cover={summary.coverArt} image={post.cover} alt={post.title} priority sizes="100vw" />
       </div>
 
       <div className="container container--wide">
@@ -250,7 +263,7 @@ export default async function PostPage({ params }: { params: Params }) {
             )}
           </div>
 
-          <aside className="article__author-col">
+          <aside className="article__author-col" aria-label={tp.aboutAuthor}>
             <div className="author-card">
               <div className="author-card__head">
                 <Avatar name={author.name} initials={summary.author.initials} avatar={author.avatar} size="lg" />
@@ -260,7 +273,7 @@ export default async function PostPage({ params }: { params: Params }) {
                 </div>
               </div>
               {author.bio && <p className="author-card__bio">{author.bio}</p>}
-              <Link className="author-card__link" href={`/profile/${author.username}`}>
+              <Link className="author-card__link" rel="author" href={`/profile/${author.username}`}>
                 {tp.allPosts} <IconArrowRight size={12} stroke={2} />
               </Link>
             </div>

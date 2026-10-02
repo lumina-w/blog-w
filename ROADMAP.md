@@ -1,120 +1,105 @@
-# Roadmap — Blog Lúmina W
+# Roadmap: Blog Lúmina W
 
-## Phase 1: MVP (Current) — Sept 2026
+> Última actualización: 2026-10-01
 
-**Goal:** Community blog with accounts, curated publishing and the new design.
+Lo hecho y lo pendiente del blog. El detalle de cada cambio vive en
+[`docs/CHANGELOG.md`](docs/CHANGELOG.md); aquí solo van las prioridades.
 
-**Features:**
-- ✅ Posts in Markdown (write, edit, delete) with admin approval
-- ✅ Accounts: email + password (verified by Brevo), Google, GitHub, LinkedIn, invitations
-- ✅ Likes, saves, share (WhatsApp, Facebook, X, LinkedIn, Instagram via native share)
-- ✅ Comments (nested threads, reply)
-- ✅ User profiles (public, follow, bio)
-- ✅ In-blog notifications (replies, likes, saves, follows, approval status)
-- ✅ Search (⌘K + /search), categories, RSS (`/feed.xml`), sitemap, robots, JSON-LD, newsletter signup (Brevo list)
-- ✅ Comment moderation (automatic hold + queue in /admin) and rate limiting on every write and email-sending action
-- ✅ Unit tests (vitest) running in CI
-- ✅ Admin panel: approve/return posts, pick the featured post, generate invitations
-- ✅ Posts of the old Astro site migrated to the database (now imported from content/posts)
-- ✅ Image upload to Supabase Storage: post covers, images inside posts and profile photos (checked by file signature, 4 MB / 2 MB caps)
-- ✅ User management in `/admin/users`: search, suspend / reactivate, delete account with all its content
-- ✅ Newsletter send flow: a published post goes to the Brevo list from `/admin` (test send, confirmation, resend guard)
-- ✅ Pagination on the home and categories (12 per page, filter and sort live in the URL)
-- ✅ Privacy policy (`/privacy`) and terms (`/terms`)
-- ✅ Changing or resetting a password ends every other open session
+## Fase 1: MVP (hecha, septiembre 2026)
 
-**Target:** 50–100 early users, weekly posts.
+Meta: blog con comunidad, publicación curada y el diseño nuevo.
 
----
+- [x] Posts en Markdown (escribir, editar, borrar) con aprobación de la admin
+- [x] Cuentas: correo y contraseña verificados por Brevo, Google, GitHub, LinkedIn e invitaciones
+- [x] Likes, guardados y compartir (WhatsApp, Facebook, X, LinkedIn, Instagram por el menú nativo)
+- [x] Comentarios con hilos y respuestas
+- [x] Perfiles públicos con follow y bio
+- [x] Notificaciones dentro del blog
+- [x] Búsqueda (⌘K y `/search`), categorías, feed RSS, sitemap, robots y suscripción a la newsletter
+- [x] Moderación de comentarios (retención automática y cola en `/admin`) y límite de frecuencia en cada acción que escribe o envía correo
+- [x] Panel de la admin: aprobar o devolver posts, destacado, invitaciones
+- [x] Gestión de usuarios en `/admin/users`: buscar, suspender, reactivar y eliminar
+- [x] Posts del sitio anterior (Astro) migrados, hoy importados desde `content/posts`
+- [x] Subida de imágenes a Supabase Storage para portadas, cuerpo y fotos de perfil
+- [x] Envío de la newsletter desde `/admin` (prueba, confirmación y protección contra reenvío)
+- [x] Paginación en el home y las categorías
+- [x] Política de privacidad y términos
+- [x] Cambiar o restablecer la contraseña cierra las demás sesiones
+- [x] Tests unitarios (vitest) en CI
 
-## Phase 2: Engagement — Oct–Nov 2026
+## Fase 2: Idiomas, descubrimiento y calidad (hecha en gran parte, octubre 2026)
 
-**Goal:** Discoverability + better UX.
+- [x] Español e inglés: rutas traducidas, textos, correos y notificaciones ([`docs/I18N.md`](docs/I18N.md))
+- [x] Traducción automática de posts al publicarse, con reintento manual desde `/admin`
+- [x] Página de productos (TerraCore y OKroot)
+- [x] Google Analytics 4 con consentimiento de cookies, y atribución UTM hacia los productos
+- [x] Banners y portadas reales para los posts migrados, con generador (`scripts/banners`)
+- [x] Compresión y optimización de imágenes al subirlas (WebP, límites por dimensión)
+- [x] Orden "popular" en las categorías
+- [x] Auditoría de seguridad: CSP con nonce, cabeceras, verificación de origen, límites nuevos
+- [x] Auditoría de SEO y GEO: metadata, hreflang, JSON-LD, `llms.txt`, robots para crawlers de IA
+- [x] Auditoría de accesibilidad: saltar al contenido, menús con teclado, diálogo con foco atrapado
 
-| Feature | Priority | Effort | Owner |
-|---|---|---|---|
-| Review of the privacy policy and terms text | High | Low | Valentina (+ legal advice) |
-| Real covers for the migrated posts (upload them from the editor) | Medium | Low | Valentina |
-| Related posts by tags | Low | Medium | Dev |
-| Delete own account and change email from `/me` | Medium | Medium | Dev |
-| Report a comment | Medium | Low | Dev |
-| Compress / resize images on upload; delete the old file when an image is replaced | Low | Medium | Dev |
-| Self-host the Fontshare fonts | Low | Low | Dev |
+## Pendientes
 
-**Target:** Better content discoverability, reader engagement metrics.
+Necesitan a la dueña (decisión o contenido):
 
----
+- [ ] Revisar con asesoría legal el texto de la política de privacidad y los términos
+- [ ] Decidir los cambios de contraste que alteran el diseño ([`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md))
+- [ ] Elegir la primera versión y crear el primer tag ([`docs/RELEASING.md`](docs/RELEASING.md))
+- [ ] Definir el procedimiento de respaldo de la base (depende del plan de Supabase)
 
-## Phase 3: Automation — Dec 2026+
+Desarrollo:
 
-**Goal:** Reduce publishing friction.
+- [ ] Posts relacionados por tags
+- [ ] Eliminar la propia cuenta y cambiar el correo desde `/me`
+- [ ] Reportar un comentario
+- [ ] Borrar el archivo anterior de Storage al reemplazar una imagen
+- [ ] Alojar las fuentes de Fontshare en el propio sitio
+- [ ] Monitoreo de errores
+- [ ] Línea base de rendimiento (activar `NEXT_PUBLIC_VERCEL_ANALYTICS` y Web Analytics en Vercel)
+- [ ] Prueba de extremo a extremo automatizada en CI (hoy se corre a mano, ver [`docs/TESTING.md`](docs/TESTING.md))
+- [ ] Riesgos de seguridad aceptados o pendientes ([`docs/SECURITY.md`](docs/SECURITY.md))
 
-| Feature | Tech | Timeline | Owner |
-|---|---|---|---|
-| Draft generation | Claude API + n8n | Q1 2027 | Dev + Valentina |
-| Auto-scheduling | n8n workflow | Q1 2027 | Dev |
-| Social sharing (X, LinkedIn) | n8n + Brevo | Q1 2027 | Dev |
-| Analytics dashboard | Vercel Analytics + custom | Q1 2027 | Dev |
-| Image optimization | `next/image` + Supabase | Q1 2027 | Dev |
+## Fase 3: Automatización (diciembre 2026 en adelante)
 
-**Target:** Valentina publishes 2x/week with minimal overhead.
+Meta: reducir la fricción de publicar. Valentina publica 2 veces por semana con
+poco esfuerzo.
 
----
+- [ ] Generación de borradores con la API de Claude y n8n (T1 2027)
+- [ ] Programación automática de publicaciones con n8n (T1 2027)
+- [ ] Compartir en redes (X, LinkedIn) con n8n y Brevo (T1 2027)
+- [ ] Panel de analítica con Vercel Analytics y datos propios (T1 2027)
 
-## Phase 4: Monetization (Optional) — Q2 2027+
+## Fase 4: Monetización (opcional, T2 2027 en adelante)
 
-**Possible models:**
-- Sponsor + paid tiers (premium posts, early access)
-- Affiliate links in posts
-- Consulting services offer
-- Community perks (exclusive content for supporters)
+Modelos posibles: patrocinio y niveles de pago, enlaces de afiliado, oferta de
+consultoría y beneficios para quienes apoyan. Se decide cuando TerraCore tenga
+clientes.
 
-**Decision:** Post-TerraCore customer traction.
+## Backlog
 
----
+- [ ] Modo oscuro
+- [ ] Votos en comentarios
+- [ ] Hashtags
+- [ ] Menciones `@` en comentarios
+- [ ] Series o capítulos de posts
+- [ ] Encuestas en posts
+- [ ] Videos embebidos (YouTube, Loom)
 
-## Backlog (Out of Scope for MVP)
+## Riesgos
 
-- [ ] Dark mode
-- [ ] Multi-language (ES/EN)
-- [ ] Comment voting (up/downvote)
-- [ ] Hashtag system
-- [ ] Trending/popular posts
-- [ ] User @mentions in comments
-- [ ] Post series/chapters
-- [ ] Polls/surveys in posts
-- [ ] Video embeds (YouTube, Loom)
+- **Poca participación tras el lanzamiento** (impacto alto): sembrar contenido y buscar comunidad.
+- **Spam o toxicidad en comentarios** (impacto medio): solo comentan cuentas con sesión, hay retención automática, cola de la admin y límites de frecuencia.
+- **Capacidad de Supabase** (impacto bajo): vigilar el uso y subir de plan si hace falta.
+- **Problemas de OAuth, como la rotación de tokens** (impacto medio): probar con regularidad. Solo se aceptan correos verificados por el proveedor, y eso es lo que hace seguro `allowDangerousEmailAccountLinking`.
 
----
+## Métricas a seguir
 
-## Risk + Contingency
-
-| Risk | Impact | Mitigation |
-|---|---|---|
-| Low engagement post-launch | High | Seeding content, community outreach |
-| Spam/toxicity in comments | Medium | Only signed-in accounts comment; automatic hold + admin queue; rate limits |
-| Supabase capacity | Low | Monitor usage, scale plan if needed |
-| Auth issues (OAuth token rotation) | Medium | Regular testing; OAuth only accepts provider-verified emails, which is what makes `allowDangerousEmailAccountLinking` safe |
-
----
-
-## Key Metrics to Track
-
-- Weekly active users
-- Posts published / month
-- Comments per post
-- Newsletter signups (Phase 2)
-- Email delivery rate (Brevo)
-- Page speed (Vercel Analytics)
-- User retention (30-day cohort)
-
----
-
-## Timeline Summary
-
-| Phase | Target | Status |
-|---|---|---|
-| MVP | Sept 2026 | In progress |
-| Phase 2 | Oct–Nov 2026 | Planned |
-| Phase 3 | Dec 2026+ | Planned (post-TerraCore) |
-| Phase 4 | Q2 2027+ | Conditional |
+- Usuarios activos por semana
+- Posts publicados por mes
+- Comentarios por post
+- Suscripciones a la newsletter
+- Entrega de correos (Brevo)
+- Velocidad de página (Vercel Analytics)
+- Retención a 30 días

@@ -1,5 +1,7 @@
 # Generador de banners
 
+> Última actualización: 2026-10-01
+
 Genera `cover-es.webp` y `cover-en.webp` (1200 x 630, WebP, hasta 150 KB) de un
 post con el estándar del blog. Lo usa Claude (tarea semanal de posts); el
 estándar completo está en `docs/CONTENT.md`.
