@@ -1,6 +1,6 @@
 # Roadmap: Blog Lúmina W
 
-> Última actualización: 2026-10-01
+> Última actualización: 2026-10-02
 
 Lo hecho y lo pendiente del blog. El detalle de cada cambio vive en
 [`docs/CHANGELOG.md`](docs/CHANGELOG.md); aquí solo van las prioridades.
@@ -46,7 +46,7 @@ Necesitan a la dueña (decisión o contenido):
 
 - [ ] Revisar con asesoría legal el texto de la política de privacidad y los términos
 - [ ] Decidir los cambios de contraste que alteran el diseño ([`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md))
-- [ ] Elegir la primera versión y crear el primer tag ([`docs/RELEASING.md`](docs/RELEASING.md))
+- [ ] Lanzar el workflow `Release` con la versión 1.0.0 cuando el PR de preparación esté en `main` ([`docs/RELEASING.md`](docs/RELEASING.md))
 - [ ] Definir el procedimiento de respaldo de la base (depende del plan de Supabase)
 
 Desarrollo:
