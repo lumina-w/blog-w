@@ -48,6 +48,9 @@ Necesitan a la dueña (decisión o contenido):
 - [ ] Decidir los cambios de contraste que alteran el diseño ([`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md))
 - [ ] Lanzar el workflow `Release` con la versión 1.0.0 cuando el PR de preparación esté en `main` ([`docs/RELEASING.md`](docs/RELEASING.md))
 - [ ] Definir el procedimiento de respaldo de la base (depende del plan de Supabase)
+- [ ] Decidir si el blog será una PWA. Hoy no tiene manifest, service worker ni uso sin conexión, y el portafolio de wavival.dev dejó de presentarlo como PWA. La CSP ya permite `manifest-src` y `worker-src` sin que nada los use
+- [ ] Texto legal frente al código: la política de privacidad no menciona la cookie `lang` (se guarda un año y no depende del consentimiento), llama "rol" al campo que en el esquema es `headline`, y no dice cuánto se conserva la IP (se guarda en `RateLimit.key` y se purga de forma probabilística un día después de vencer la ventana). Revisarlo junto con la asesoría legal
+- [ ] Página de productos: el texto dice que TerraCore y OKroot "funcionan sin conexión" y que OKroot no exige registro. Verificarlo contra el código de cada producto antes de mantenerlo (el escáner de OKroot necesita servidor, ver `okroot-docs`)
 
 Desarrollo:
 
@@ -60,6 +63,10 @@ Desarrollo:
 - [ ] Línea base de rendimiento (activar `NEXT_PUBLIC_VERCEL_ANALYTICS` y Web Analytics en Vercel)
 - [ ] Prueba de extremo a extremo automatizada en CI (hoy se corre a mano, ver [`docs/TESTING.md`](docs/TESTING.md))
 - [ ] Riesgos de seguridad aceptados o pendientes ([`docs/SECURITY.md`](docs/SECURITY.md))
+- [ ] Crear una página "Sobre" (hoy no existe; solo hay la tarjeta del autor en cada artículo y la página de productos)
+- [ ] Quitar de la CSP `manifest-src` y `worker-src` si se decide no ser PWA, o añadir el manifest y el service worker si se decide serlo
+- [ ] Documentar en `docs/ENVIRONMENT.md` las variables del generador de portadas (`CHROME_PATH`, `PLAYWRIGHT_BROWSERS_PATH`) y que `playwright-core` no es una dependencia del proyecto
+- [ ] Aclarar en el Backlog que los videos propios (`<video>`) ya funcionan; lo pendiente son los embebidos de YouTube y Loom
 
 ## Fase 3: Automatización (diciembre 2026 en adelante)
 
