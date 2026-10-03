@@ -1,28 +1,30 @@
 ---
 title: "How TerraCore syncs when there is no signal"
 date: 2026-10-03
-description: "Per-record versions, explicit conflicts and stock adjustments sent as differences: the decisions behind TerraCore's offline mode."
+description: "Local database, change queue, per-record versions and stock adjustments sent as differences: the decisions behind TerraCore's offline mode."
 category: "desarrollo"
 tags: [terracore, offline-first, sync, architecture]
 cover: "/images/posts/sincronizacion-offline-terracore/cover-en.webp"
 translationOf: sincronizacion-offline-terracore
 ---
 
-An app that only works with internet is useless in a pasture. The foreman records a vaccine at six in the morning, with no signal, and expects the data to still be there when they get back to the house.
+An app that only works with internet is useless in a pasture. Someone records a vaccine at six in the morning, with no signal, and expects the data to still be there when they get back to the house.
 
-Saving locally is the easy part. The hard part starts when two devices edit the same thing without having seen each other, and you have to decide which data wins without losing anyone's work.
+Saving locally is the easy part. The hard part starts when two devices edit the same thing without having seen each other, and you have to decide which data wins without stepping on anyone's work.
 
-## What works offline and what does not
+## What works offline
 
-Not the whole product is offline-first, and that was a deliberate decision. Animals, supplies, tools, production and vaccines can be recorded without a connection. Crops, finance, sites and the dashboard need one.
+TerraCore is a web app that can be installed as a PWA. Animals, Crops, Supplies, Production, Animal health (the vaccines), Sites and the Dashboard work without a connection. The Finance figures are recalculated on the device and the screen says so.
 
-The criterion was simple: what gets recorded in the field every day has to be available all the time. What depends on data being consistent right now, like a financial summary, is better not shown than shown stale.
+Some things always need a network, by their nature: signing in, signing up, resetting a password and anything to do with paying. The first time the app is opened on a device also needs a connection.
 
-## Save locally, send later
+## Local database and a change queue
 
-In the browser, data lives in IndexedDB through Dexie. Every write is saved there first and also goes into an outbox, a queue of what is still waiting to be sent. When the signal comes back, the client drains that queue against the server.
+In the browser, data lives in IndexedDB through Dexie. Changes that have not reached the server yet wait in an outbox, a queue of pending writes.
 
-That way the screen answers instantly, with or without a network, and sending stops being part of the experience of the person doing the work.
+That queue is sent every 60 seconds while the app is open and every time the connection comes back. On top of that, each device does a full download every 24 hours.
+
+The Dashboard is computed entirely in the browser from that local database, and does not ask the server for a ready-made summary. That is why it works without a network too. Other writes, like inviting a user or changing the profile, are queued the same way and sent when there is a connection.
 
 ## One version per record
 
@@ -39,22 +41,22 @@ When the client sends a change, it also sends the version it worked on. The serv
 ```
 
 - **accepted:** the change was applied.
-- **conflicts:** the record changed on the server since the client's copy. It is not silently overwritten.
+- **conflicts:** the record changed on the server since the client's copy. The server does not apply the old change.
 - **rejected:** the change is not valid, and the response carries the reason.
 
-The second group is the key. A stale copy that arrives late does not overwrite what someone else already saved: it is flagged as a conflict.
+The second group is the key: a stale copy that arrives late does not overwrite what someone else already saved.
 
 ## Not losing what was edited in the meantime
 
 There is an awkward case: the person edits a record while their previous send is still on its way, and the server returns it as a conflict or a rejection.
 
-If the client threw everything away, that last edit would be lost. Instead it keeps it and resends it on top of the copy the server now holds. The latest work of whoever is in front of the screen does not get discarded because of a collision that happened one step earlier.
+If the client threw everything away, that last edit would be lost. Instead it keeps it and resends it on top of the copy the server now holds.
 
 Rejections, on top of that, are not retried on their own. They are stored in their own local table and the person can only discard them, so an invalid write does not sit in the queue trying to send forever.
 
 ## Inventory as a difference, not a value
 
-Here is the example that best explains the problem. Two people adjust the same supply offline: one subtracts 10 kilos because they fed the herd, the other adds 25 because a delivery arrived.
+This is the example that best explains the problem. Two people adjust the same supply offline: one subtracts 10 kilos because they fed the herd, the other adds 25 because a delivery arrived.
 
 If each one sent the final stock value, the last to sync would erase the other's adjustment. That is why adjustments travel as a difference relative to a base. Subtracting 10 and adding 25 compose, in any order.
 
@@ -62,14 +64,14 @@ The server enforces the same idea: if an absolute quantity arrives from a client
 
 ## Pulling changes without pulling everything
 
-The way back, from server to device, has its own care. Downloads are paged by cursor, so a farm with a lot of history does not have to pull everything at once on a weak connection.
+The way back, from server to device, has its own care. Downloads are paged by cursor, so everything does not come down at once.
 
-A full download, without a cursor, runs once a day and whenever the person's site permissions change. That download also removes the local rows the server no longer returns, which is how a revoked permission or a deleted record disappears from the device.
+The full download, without a cursor, also removes the local rows the server no longer returns. That is how a deleted record disappears from the device.
 
 And when someone else signs in on the same device, the previous person's local data is wiped. A shared phone on the farm cannot leave another person's work visible.
 
 ## What we learned testing this
 
-Sync bugs almost never show up in a happy-path test. They show up with two devices, a half-finished send and a different clock. That is why we test guards and sync with the app's real router and a simulated local database, and every fix of this kind must bring tests that fail without the change.
+Sync bugs almost never show up in a happy-path test. They show up with two devices and a half-finished send. That is why we test guards and sync with the app's real router and a simulated local database, and every fix of this kind must bring tests that fail without the change.
 
-The rule this work left us is short: in an offline system, a conflict is not an error you hide. It is information you have to show, and the design exists so it never gets lost silently.
+The idea this work left us fits in a sentence: in an offline system, what you send is not the value you ended up with, but what changed and on which version.
