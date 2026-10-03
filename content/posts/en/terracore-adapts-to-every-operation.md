@@ -1,63 +1,75 @@
 ---
 title: "TerraCore adapts to every operation, not the other way around"
 date: 2026-10-03
-description: "Operation type, sites, roles and approved exports: how TerraCore adjusts what each person on a farm sees and what they are allowed to do."
+description: "Operation type, roles, data import and vaccine reminders: how TerraCore adjusts what each person on a farm sees and does."
 category: "producto"
-tags: [terracore, product, agribusiness, permissions]
+tags: [terracore, product, agribusiness, roles]
 cover: "/images/posts/terracore-se-adapta-a-cada-operacion/cover-en.webp"
 translationOf: terracore-se-adapta-a-cada-operacion
 ---
 
-Two farms in the same town can operate very differently. One lives off cattle, another off crops, and a third mixes both. Each has its own sites, its foreman, its administrator and someone who only needs to look at the numbers.
+Two farms in the same town can operate very differently. One lives off cattle, another off crops, and a third mixes both. Each has its foreman, its administrator and people who record data every day.
 
-A system that treats them all the same ends up getting in everyone's way. That is why, at TerraCore, a good part of the product work is not about adding screens but about deciding what each person sees, what they can touch and what needs approval.
+A system that treats them all the same ends up getting in everyone's way. That is why, at TerraCore, a good part of the product work is not about adding screens but about deciding what each person sees and what they can do.
 
 ## What an operation sees depends on what it does
 
-Each account declares its operation type: livestock, crops or mixed. That setting, and nothing else, decides which modules show up in the menu.
+Each account has an operation type: livestock, crops or mixed. That setting decides which modules show up in the menu.
 
 - **Livestock:** sees Animals and Animal health, and does not see Crops.
 - **Crops:** sees Crops, and does not see Animals or Animal health.
 - **Mixed:** sees everything. It is the default.
 
-It looks like a small detail, but it changes how the product feels. A crop farm has no reason to walk through a menu of cattle modules it will never open, and a cattle farm does not need to stare at an empty list of crops.
+Only an administrator can change the type, from the subscription section. It is a presentation decision: it adjusts menus and routes so a crop farm does not walk through cattle modules it will never open.
 
-## Sites: separating what you look at, not just what you store
+## Roles: who records and who administers
 
-An operation with several locations needs to see one at a time and also the whole. TerraCore handles both with the active site.
-
-When you pick a site, every data source on that screen is filtered by it and a badge says so, so nobody reads a total thinking it covers the whole farm when it covers a single pen. Views that are naturally about the whole operation, such as the financial history and the suppliers, are always shown consolidated.
-
-On top of that, each person can have permissions per site. Someone with assigned sites only works with those, and the account administrator without restrictions can write to all of them. It is the same logic we follow when reviewing every new listing: if the data belongs to a site, the site permission is enforced on the server, not just in what the screen decides to show.
-
-## Roles with three levels of trust
-
-In a mid-sized operation not everyone needs the same access, and handing it to everyone for convenience is a risk we do not have to take.
+In an operation with more than one person holding an account, not everyone needs the same power. TerraCore separates two roles.
 
 | Role | What they do |
 |---|---|
-| Administrator | Controls the account: users, sites and permissions |
-| Operator | Records and checks day-to-day data |
-| Collaborator | Read-only, cannot edit anything |
+| Administrator | Controls the account: users, sites, subscription, data import and deletions |
+| Operator | Reads, creates and edits day-to-day data, but does not delete |
 
-Within the operator role there is a small rule that prevents honest mistakes: whoever records an inventory movement can correct it, but only their own and only for a short while. Once that window closes, the movement stays as history and is not rewritten.
+The operator does not see the users, sites, finance or subscription sections in the menu. They cannot import CSV files either.
 
-## Exporting with approval
+The menu is drawn according to the role, but the server decides whether an action is allowed, checking the role stored in the database on every request.
 
-Taking data out of the platform is a decision, not a button. Exports go through an approval flow, and that rule is the same for every module and every role, administrators included. The read-only role cannot export.
+There is also a small rule that prevents honest mistakes: an operator can reverse or delete an inventory movement only if it is their own and within the following 10 minutes. An administrator can always do it.
 
-The same care applies in the other direction: CSV import exists to load what a farm already kept in spreadsheets. Each module that supports it ships its own template, and the ones for supplies and tools accept an optional column with the site name. If it is empty or missing, the record lands in the active site.
+## Importing what the farm already had
 
-We also make sure the trip works both ways. The animal health export uses the animal code, so the file can be imported again without translating identifiers by hand.
+Almost no farm starts from zero: they have spreadsheets with animals, supplies or batches. TerraCore lets you import them from a CSV file, with one template per module.
 
-## An alert with a clear rule
+Import is available for Animals, Crops, Supplies, Production and the vaccination history in Animal health. An administrator runs it, and it works like this:
 
-One rule looks minor and is not: a supply is flagged as low when its quantity is strictly below the minimum you defined. If it sits exactly at the minimum, it still counts as fine.
+- The file is read and validated in the browser, with a preview of the first 25 rows.
+- Only the valid rows are sent to the server.
+- The format is comma-separated CSV, not `.xlsx`.
+- In Animals, Crops and Animal health the import is all or nothing. In Supplies and Production it can be partial.
 
-A single criterion, the same on every screen, keeps an alert from showing up in one place and not in another. When a farm decides when to buy feed, the warning has to always mean the same thing.
+The Production import never discounts inventory and does not bring prices or costs.
+
+## Animal health with dates you can see
+
+Each vaccination record belongs to an animal and carries the dose, the result, the veterinarian and, optionally, the supply used and the quantity discounted from inventory.
+
+The next dose is written by whoever records it, and from there it shows up in the weekly and monthly calendar of the section. It is a reminder that comes from a piece of data someone chose to write down, not from a guess by the system.
+
+## Supplies with a minimum that is watched
+
+Each supply has a minimum quantity. On the Supplies screen it shows up as critical when it falls below it, so you see it before the feed runs out.
+
+## In-app notices
+
+TerraCore generates notifications and activity for the active administrators and operators of the account. They are notices inside the application: there is no email or phone message channel for them.
+
+## Each company sees only its own
+
+Every record belongs to a company, the customer account, and that ownership comes from the session of whoever is asking, never from what travels in the request or in the address. Two farms can use the same platform without mixing their data.
 
 ## What stays at the center
 
-None of this is about giving TerraCore more options. It is about giving it less noise: each person sees what is theirs, each piece of data has an owner and anything sensitive goes through a locked door.
+None of this is about giving TerraCore more options. It is about giving it less noise: each person sees what is theirs and loading data is not a separate job.
 
 When the platform adapts to the operation, the team uses it. And a system that gets used every day is the only one that really leaves reliable data behind.
