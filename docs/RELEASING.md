@@ -1,76 +1,47 @@
 # Versiones y releases
 
-> Última actualización: 2026-10-01
+> Última actualización: 2026-10-02
 
-Cómo se numeran y se publican las versiones del blog. Hoy no hay ninguna
-publicada: `package.json` está en `0.1.0` (no es una versión oficial) y el
-repositorio no tiene tags ni releases. Elegir la primera versión es decisión de
-la dueña.
+El estándar de releases (formato de versión, cómo se elige el número, forma del
+changelog y qué comprueba el workflow) es común a los repos de producto y vive en
+[`docs/release-standard.md`](https://github.com/lumina-w/dev-standards/blob/main/docs/release-standard.md)
+de `lumina-w/dev-standards`. Aquí solo está lo propio de este repo.
 
-## Tag y release
+## Lo propio de este repo
 
-- **Tag:** una etiqueta de Git (`v1.0.0`) que marca un commit exacto. Es lo que
-  fija la versión.
-- **Release:** una página de GitHub construida sobre un tag, con las notas de
-  cambios. Un release siempre apunta a un tag; un tag puede existir sin release.
+- **Changelog:** [`CHANGELOG.md`](CHANGELOG.md). Lo que aún no sale va bajo
+  `[Sin publicar]`.
+- **Archivo de versión:** `package.json` (y `package-lock.json`). Su versión debe
+  coincidir con el tag.
+- **Workflow:** `.github/workflows/release.yml`, que llama a `shared-release.yml`
+  de `lumina-w/agents` y corre en el runner `[self-hosted, build, lumina-w]`. Se
+  lanza desde la pestaña Actions, en `Release`, `Run workflow`. Corre desde `dev`
+  (la rama por defecto) pero siempre toma `main`.
+- **Versión actual:** `1.0.0`. Es la primera; antes el repo no tenía tags ni
+  releases.
 
-## Versionado semántico
+## Cómo se hace un release
 
-Se usa `MAJOR.MINOR.PATCH` (por ejemplo `1.4.2`), con el prefijo `v` en el tag
-(`v1.4.2`). El incremento sale del tipo de commit convencional que entró desde la
-versión anterior ([`CLAUDE.md`](../CLAUDE.md#git) define los tipos):
+1. Todo lo que entra en la versión ya está en `main`: se promueve `dev -> stg ->
+   main`, y el último paso lo hace la dueña.
+2. Claude propone la versión y la sección del changelog: lista los PRs mergeados
+   en `dev` desde el último tag y aplica la tabla del estándar. La dueña confirma.
+3. Un PR contra `dev` pasa `[Sin publicar]` a `[X.Y.Z] - AAAA-MM-DD`, deja una
+   `[Sin publicar]` vacía arriba y sube la versión con
+   `npm version X.Y.Z --no-git-tag-version`. Se promueve a `main` como cualquier
+   cambio.
+4. En Actions, `Release`, `Run workflow`: escribe la versión sin la `v` y marca
+   `prerelease` solo si lleva sufijo (`1.1.0-rc.1`). Con `dry-run` hace todas las
+   comprobaciones y no crea nada.
+5. Revisa la página del release y que producción coincida.
 
-| Cambio | Incrementa | Ejemplo |
-|---|---|---|
-| `fix`, `perf` | PATCH | `fix(auth): ...` |
-| `feat` | MINOR | `feat(ui): ...` |
-| Cambio incompatible (`!` tras el tipo, p. ej. `feat(api)!:`, o un `BREAKING CHANGE:` en el cuerpo) | MAJOR | Quitar una ruta de `/api` o cambiar su respuesta |
-| `docs`, `style`, `refactor`, `test`, `build`, `ci`, `chore` | Ninguno por sí solos | Se agrupan en la siguiente versión |
-
-Si hay varios cambios, manda el de mayor nivel. En este repo cuentan como
-incompatibles, por ejemplo: una migración que borra datos o cambia el significado
-de un campo, quitar o renombrar una ruta de `/api`, o cambiar las URLs públicas de
-los posts. Mientras la versión sea `0.x`, un cambio incompatible puede subir solo
-el MINOR.
-
-## Quién y desde dónde
-
-El tag va sobre un commit de `main`, porque `main` es producción. Solo la dueña
-promueve a `main` (el PR `stg -> main` lo mergea ella a mano), así que solo se
-etiqueta lo que ya está desplegado. No se etiqueta `dev` ni `stg`.
-
-## Cómo se crea
-
-1. Confirma que el PR `stg -> main` está mergeado y que producción funciona.
-2. Decide la versión con la tabla de arriba y revisa `docs/CHANGELOG.md`.
-3. En `docs/CHANGELOG.md`, mueve lo de `Sin publicar` a una sección nueva con la
-   versión y la fecha, y deja `Sin publicar` vacía. Eso entra por un PR normal
-   contra `dev`.
-4. Cuando ese cambio llegue a `main`, crea el tag sobre ese commit, de una de
-   estas dos formas:
-   - **Interfaz de GitHub:** Releases, Draft a new release, escribe el tag
-     (`v1.0.0`), elige `main` como destino, pega las notas y publica. Crea el tag
-     y el release a la vez.
-   - **Línea de comandos**, desde `main` actualizada:
-
-     ```bash
-     git checkout main && git pull
-     git tag -a v1.0.0 -m "v1.0.0"
-     git push origin v1.0.0
-     ```
-
-     Después crea el release desde ese tag en la interfaz.
-5. Si quieres que `package.json` coincida, súbelo en el mismo PR del paso 3
-   (`npm version` sin crear tag: `npm version 1.0.0 --no-git-tag-version`).
-
-## Notas de release
-
-Salen de la sección de esa versión en [`CHANGELOG.md`](CHANGELOG.md): se copia tal
-cual al cuerpo del release. Así hay una sola fuente y el release no se redacta
-dos veces.
+Si una comprobación falla, el workflow no crea nada y el mensaje dice qué falta.
+Un release equivocado se corrige con una versión PATCH nueva: los tags no se
+mueven ni se borran.
 
 ## Herramientas de Claude
 
-Las herramientas de la sesión de Claude solo leen releases y tags: no los crean.
-Crear el tag o el release lo hace una persona con permisos de escritura en el
-repositorio.
+Las herramientas de la sesión de Claude solo leen releases y tags, y el proxy de
+la sesión bloquea empujar tags. Por eso el tag y el release los crea el workflow.
+Claude lo puede lanzar si la herramienta de Actions de la sesión lo permite; si
+no, lo lanza la dueña desde la pestaña Actions.
