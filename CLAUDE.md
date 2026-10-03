@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-> Última actualización: 2026-10-01
+> Última actualización: 2026-10-02
 
 Guía para agentes que trabajan en este repo. Para humanos, empieza por
 [`README.md`](README.md).
@@ -104,6 +104,7 @@ host, y un job a la vez para toda la org. Los workflows compartidos de
 | `pr-title.yml`, `validate-pr-base.yml`, `commit-lint.yml` | los tres | `[self-hosted, build, lumina-w]` |
 | `promote-dev-to-stg.yml`, `automerge-dev.yml`, `delete-merged-branches.yml` | los tres | `[self-hosted, build, lumina-w]` |
 | `claude.yml`, `claude-code-review.yml` | los dos | `[self-hosted, build, lumina-w]` |
+| `release.yml` | `release` (manual, ver [`docs/RELEASING.md`](docs/RELEASING.md)) | `[self-hosted, build, lumina-w]` |
 
 Ningún job sigue en `ubuntu-latest`. Un job solo puede ir al runner efímero si
 no necesita daemon Docker (`services:`, `container:`, `docker run`, builds de

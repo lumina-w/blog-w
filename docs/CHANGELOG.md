@@ -6,9 +6,8 @@ Todos los cambios relevantes del blog. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado,
 [Versionado Semántico](https://semver.org/lang/es/) ([`RELEASING.md`](RELEASING.md)).
 
-Aún no hay versiones etiquetadas: `package.json` está en `0.1.0` y el repositorio
-no tiene tags ni releases. Todo lo hecho hasta hoy queda bajo `Sin publicar`
-hasta que se elija la primera versión.
+Las versiones se etiquetan con el workflow `Release` ([`RELEASING.md`](RELEASING.md)).
+La primera es la 1.0.0.
 
 ## [Sin publicar]
 
@@ -84,3 +83,11 @@ accesibilidad y rendimiento, más la reestructuración de la documentación.
   pasó a `DEPLOY.md`.
 - Todos los `.md` llevan la fecha de última actualización y `CLAUDE.md` exige
   actualizarlos en cada PR.
+
+### Releases
+
+- Workflow `Release` (`.github/workflows/release.yml`): crea el tag y el release de
+  una versión llamando a `shared-release.yml` de `lumina-w/agents`. Comprueba la
+  versión, `package.json` y la sección del changelog antes de crear nada, y
+  tiene modo `dry-run`.
+- `package.json` pasa de `0.1.0` a `1.0.0`.

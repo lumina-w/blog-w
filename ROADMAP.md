@@ -46,7 +46,7 @@ Necesitan a la dueña (decisión o contenido):
 
 - [ ] Revisar con asesoría legal el texto de la política de privacidad y los términos
 - [ ] Decidir los cambios de contraste que alteran el diseño ([`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md))
-- [ ] Elegir la primera versión y crear el primer tag ([`docs/RELEASING.md`](docs/RELEASING.md))
+- [ ] Lanzar el workflow `Release` con la versión 1.0.0 cuando el PR de preparación esté en `main` ([`docs/RELEASING.md`](docs/RELEASING.md))
 - [ ] Definir el procedimiento de respaldo de la base (depende del plan de Supabase)
 - [ ] Decidir si el blog será una PWA. Hoy no tiene manifest, service worker ni uso sin conexión, y el portafolio de wavival.dev dejó de presentarlo como PWA. La CSP ya permite `manifest-src` y `worker-src` sin que nada los use
 - [ ] Texto legal frente al código: la política de privacidad no menciona la cookie `lang` (se guarda un año y no depende del consentimiento), llama "rol" al campo que en el esquema es `headline`, y no dice cuánto se conserva la IP (se guarda en `RateLimit.key` y se purga de forma probabilística un día después de vencer la ventana). Revisarlo junto con la asesoría legal

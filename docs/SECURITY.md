@@ -1,6 +1,6 @@
 # Seguridad
 
-> Última actualización: 2026-10-01
+> Última actualización: 2026-10-02
 
 Mecanismos de seguridad del blog, dónde viven en el código y qué riesgos están
 aceptados o pendientes. Las reglas cortas que debe respetar un agente están en
@@ -208,6 +208,11 @@ requiere coordinarlo en los ocho repos.
 **Pendiente: `claude.yml` sin `permissions:` a nivel de workflow.** Los permisos
 se declaran solo en el job que llama al workflow compartido. Un job nuevo en ese
 archivo heredaría los permisos por defecto del repositorio.
+
+**Aceptado: `release.yml` escribe contenidos.** El job tiene `contents: write` para
+crear el tag y el release. Solo corre por `workflow_dispatch` (quien tenga permiso de
+escritura en el repo), no usa secretos ni un token personal, las entradas pasan por
+`env:` y no se crea nada si una comprobación falla.
 
 **Aceptado: sin verificación de origen propia en NextAuth.** `rejectCrossOrigin`
 excluye `/api/auth/*`: NextAuth tiene su propio CSRF (token en cookie y en el
