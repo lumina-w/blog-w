@@ -1,6 +1,6 @@
 # Registro de cambios
 
-> Última actualización: 2026-10-02
+> Última actualización: 2026-10-03
 
 Todos los cambios relevantes del blog. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado,
@@ -15,8 +15,10 @@ La primera es la 1.0.0.
 
 - `ROADMAP.md`: pendientes que salieron de una auditoría contra el código (PWA, texto legal, página de productos, página "Sobre", CSP y variables del generador de portadas).
 
-Lo de esta sección es el trabajo de la rama de la auditoría de seguridad, SEO,
-accesibilidad y rendimiento, más la reestructuración de la documentación.
+## [1.0.0] - 2026-10-02
+
+Primera versión etiquetada: el blog en producción más la auditoría de seguridad,
+SEO, accesibilidad y rendimiento, y la reestructuración de la documentación.
 
 ### Seguridad
 
