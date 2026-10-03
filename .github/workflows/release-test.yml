@@ -1,0 +1,20 @@
+name: Release test (temporary)
+
+# Temporary: dry run of the shared release workflow from the agents branch.
+on:
+  push:
+    branches: [ci/test-shared-release]
+
+permissions: {}
+
+jobs:
+  release:
+    uses: lumina-w/agents/.github/workflows/shared-release.yml@feat/shared-release-workflow
+    permissions:
+      contents: write
+    with:
+      version: '1.0.0'
+      dry-run: true
+      release-branch: chore/prepare-release-1-0-0
+      changelog-path: docs/CHANGELOG.md
+      runner-label: '["self-hosted", "build", "lumina-w"]'
