@@ -4,6 +4,7 @@ import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import remarkGfm from 'remark-gfm';
 
+import { TerminalBlock } from '@/components/TerminalBlock';
 import { extractToc, headingId } from '@/lib/markdown';
 
 // HTML embebido permitido en posts (p. ej. el <video> del post de TerraCore),
@@ -14,6 +15,7 @@ const schema = {
   tagNames: [...(defaultSchema.tagNames ?? []), 'video', 'source'],
   attributes: {
     ...defaultSchema.attributes,
+    div: ['className'],
     video: ['src', 'poster', 'controls', 'autoPlay', 'muted', 'loop', 'playsInline', 'preload', 'width', 'height'],
     source: ['src', 'type'],
   },
@@ -63,6 +65,16 @@ export function MarkdownBody({ source }: { source: string }) {
         <table>{children}</table>
       </div>
     ),
+    pre: ({ children }) => {
+      const code = Children.toArray(children)[0];
+      if (
+        isValidElement<{ className?: string; children?: ReactNode }>(code) &&
+        /language-(bash|sh|shell|console)/.test(code.props.className ?? '')
+      ) {
+        return <TerminalBlock code={textOf(code.props.children).replace(/\n$/, '')} />;
+      }
+      return <pre>{children}</pre>;
+    },
     // Un video no descarga nada hasta que se reproduce; con autoplay, solo los metadatos.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     video: ({ node, autoPlay, ...props }) => (
