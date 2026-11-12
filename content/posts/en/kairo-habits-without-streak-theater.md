@@ -10,7 +10,7 @@ translationOf: kairo-habitos-sin-teatro-de-rachas
 
 You have been drinking water for 41 days in a row. On day 42 you have a flight, a meeting that runs long and a phone with no battery. The streak goes back to zero, and with it the urge to open the app the next day.
 
-That moment is what made us start Kairo. Not because streaks are bad, but because most habit apps measure the wrong thing and punish exactly the day life gets complicated.
+That moment is what made us start [Kairo](https://kairo.co). Not because streaks are bad, but because most habit apps measure the wrong thing and punish exactly the day life gets complicated.
 
 Kairo is an installable web app to create, track and measure habits. It is under construction: it cannot be used yet. This post covers the product decisions we have already made and why.
 

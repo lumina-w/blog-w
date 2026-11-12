@@ -16,11 +16,11 @@ We have built the same idea three times, and all three came out different. This 
 
 ## Three places with no signal
 
-**TerraCore** is agro-industrial management. Whoever logs a vaccine at six in the morning on a farm has no signal and cannot wait to have one.
+**[TerraCore](https://terracoreapp.co)** is agro-industrial management. Whoever logs a vaccine at six in the morning on a farm has no signal and cannot wait to have one.
 
-**OKroot** is nutrition for specific conditions. The food diary gets filled in a kitchen or a supermarket aisle, places famous for their poor coverage.
+**[OKroot](https://okroot.co)** is nutrition for specific conditions. The food diary gets filled in a kitchen or a supermarket aisle, places famous for their poor coverage.
 
-**Kairo** is habit tracking and it is still under construction. A habit gets logged at the gym, on the commute or at night with the phone in flight mode.
+**[Kairo](https://kairo.co)** is habit tracking and it is still under construction. A habit gets logged at the gym, on the commute or at night with the phone in flight mode.
 
 In all three cases, a screen that says "offline" at the moment of logging means a lost piece of data. And a lost piece of data is a person who stops trusting the app.
 

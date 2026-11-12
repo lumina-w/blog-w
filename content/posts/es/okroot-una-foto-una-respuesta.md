@@ -11,7 +11,7 @@ Una persona con celiaquía en un supermercado hace algo que el resto no: voltea 
 
 Si además tiene diabetes, lee la misma etiqueta otra vez con otra pregunta en la cabeza. Y si no tolera la lactosa, una tercera.
 
-OKroot nace de esa escena. Es una app de nutrición para celiaquía, diabetes e intolerancia a la lactosa, y hoy está en acceso anticipado. Este post cuenta los tres principios con los que la pensamos.
+[OKroot](https://okroot.co) nace de esa escena. Es una app de nutrición para celiaquía, diabetes e intolerancia a la lactosa, y hoy está en acceso anticipado. Este post cuenta los tres principios con los que la pensamos.
 
 ## Una foto, una respuesta clara
 

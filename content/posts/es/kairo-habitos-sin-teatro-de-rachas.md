@@ -9,7 +9,7 @@ cover: "/images/posts/kairo-habitos-sin-teatro-de-rachas/cover-es.webp"
 
 Llevas 41 días seguidos tomando agua. El día 42 tienes un vuelo, una reunión que se alarga y un teléfono sin batería. La racha vuelve a cero, y con ella las ganas de abrir la app al día siguiente.
 
-Ese momento es el que nos hizo empezar Kairo. No porque las rachas sean malas, sino porque la mayoría de apps de hábitos miden el dato equivocado y castigan justo el día en que la vida se complica.
+Ese momento es el que nos hizo empezar [Kairo](https://kairo.co). No porque las rachas sean malas, sino porque la mayoría de apps de hábitos miden el dato equivocado y castigan justo el día en que la vida se complica.
 
 Kairo es una aplicación web instalable para crear, seguir y medir hábitos. Está en construcción: todavía no se puede usar. Este post cuenta las decisiones de producto que ya tomamos y por qué.
 

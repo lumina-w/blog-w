@@ -15,11 +15,11 @@ Hemos construido la misma idea tres veces, y las tres salieron distintas. Este p
 
 ## Tres lugares sin señal
 
-**TerraCore** es gestión agroindustrial. Quien registra una vacuna a las seis de la mañana en una finca no tiene señal y no puede esperar a tenerla.
+**[TerraCore](https://terracoreapp.co)** es gestión agroindustrial. Quien registra una vacuna a las seis de la mañana en una finca no tiene señal y no puede esperar a tenerla.
 
-**OKroot** es nutrición para condiciones específicas. El diario de comidas se llena en una cocina o en un pasillo de supermercado, lugares famosos por su mala cobertura.
+**[OKroot](https://okroot.co)** es nutrición para condiciones específicas. El diario de comidas se llena en una cocina o en un pasillo de supermercado, lugares famosos por su mala cobertura.
 
-**Kairo** es seguimiento de hábitos y todavía está en construcción. Un hábito se registra en el gimnasio, en el transporte o de noche con el teléfono en modo avión.
+**[Kairo](https://kairo.co)** es seguimiento de hábitos y todavía está en construcción. Un hábito se registra en el gimnasio, en el transporte o de noche con el teléfono en modo avión.
 
 En los tres casos, una pantalla que dice "sin conexión" en el momento de registrar significa un dato perdido. Y un dato perdido es una persona que deja de confiar en la aplicación.
 

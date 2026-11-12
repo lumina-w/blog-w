@@ -12,7 +12,7 @@ A person with celiac disease in a supermarket does something the rest of us do n
 
 If they also have diabetes, they read the same label again with a different question in mind. And if they cannot tolerate lactose, a third time.
 
-OKroot comes from that scene. It is a nutrition app for celiac disease, diabetes and lactose intolerance, and today it is in early access. This post covers the three principles we built it on.
+[OKroot](https://okroot.co) comes from that scene. It is a nutrition app for celiac disease, diabetes and lactose intolerance, and today it is in early access. This post covers the three principles we built it on.
 
 ## One photo, one clear answer
 
