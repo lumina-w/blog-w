@@ -21,7 +21,7 @@ Un flujo de tres piezas que trabaja sin que tú intervengas:
 
 En n8n, cada pieza se llama **nodo** (un bloque que hace una sola tarea) y el conjunto de nodos conectados se llama **flujo** o workflow.
 
-[CAPTURA: flujo completo con los tres nodos conectados: Formulario de clientes, Guardar en Google Sheets y Avisarme]
+![Flujo de n8n con los nodos Formulario de clientes, Guardar en Google Sheets y Avisarme conectados](/images/posts/automatizar-registro-clientes-n8n/flujo.webp)
 
 ## Qué necesitas para automatizar registro de clientes con n8n
 
@@ -42,7 +42,7 @@ Estas dos cosas se preparan una sola vez y toman pocos minutos.
 
 Los encabezados son importantes: n8n los lee para saber en qué columna va cada dato. Si la fila 1 está vacía, no va a encontrar columnas para llenar.
 
-[CAPTURA: hoja de Google Sheets con los encabezados Fecha, Nombre, WhatsApp, Servicio y Mensaje en la fila 1]
+![Hoja de Google Sheets con los encabezados Fecha, Nombre, WhatsApp y Servicio en la fila 1 y un primer registro](/images/posts/automatizar-registro-clientes-n8n/hoja-encabezados.webp)
 
 ### Crea tu bot de Telegram
 
@@ -53,8 +53,6 @@ Un bot es una cuenta automática de Telegram. Es la que te va a escribir cada ve
 3. Ponle un nombre y luego un nombre de usuario. El nombre de usuario debe terminar en `bot`, por ejemplo `clientes_mi_negocio_bot`, y no se puede cambiar después.
 4. BotFather te entrega un **token**, que es la clave con la que n8n va a usar tu bot. Cópialo y no lo compartas con nadie.
 5. Abre el chat de tu bot nuevo y envíale cualquier mensaje, por ejemplo "hola". Este paso es obligatorio: un bot de Telegram no puede escribirte si tú no le has escrito primero.
-
-[CAPTURA: chat con BotFather mostrando el comando /newbot y el mensaje con el token, con el token tapado]
 
 ## Paso 1: el formulario (nodo n8n Form Trigger)
 
@@ -77,16 +75,14 @@ Para el campo de tipo **Dropdown** (una lista desplegable), agrega en **Field Op
 
 Para marcar un campo como obligatorio, activa **Required Field**.
 
-[VERIFICAR: el campo donde se escribe el nombre de cada pregunta se llama "Label" en las versiones recientes del nodo y "Field Name" en las anteriores. En las recientes, "Required Field" aparece dentro del botón "Add Attributes". Confirmar en tu versión de n8n.]
+En las versiones recientes de n8n, el nombre de cada pregunta se escribe en **Label** y **Required Field** aparece al hacer clic en **Add Attributes**. En versiones anteriores, ese mismo campo se llama **Field Name**.
 
-[VERIFICAR: el tipo de campo de texto corto aparece como "Text Input" en la versión actual; la documentación de n8n lo llama "Text".]
+En versiones anteriores, el tipo **Text Input** aparece como **Text**.
 
 6. En **Respond When** deja **Form Is Submitted**. Así el cliente ve la confirmación apenas envía.
 7. Para cambiar el mensaje de confirmación, en las opciones del nodo agrega **Form Response**, elige **Form Submitted Text** y escribe el texto en **Text to Show**. En nuestro ejemplo: "¡Recibido! Te escribimos muy pronto."
 
-[VERIFICAR: los nombres "Form Response", "Form Submitted Text" y "Text to Show" no están en la documentación de n8n; salen del código de la versión 2.48. Confirmar en pantalla.]
-
-[CAPTURA: nodo Formulario de clientes configurado con los cuatro campos]
+![Mensaje de confirmación que ve el cliente después de enviar el formulario](/images/posts/automatizar-registro-clientes-n8n/confirmacion.webp)
 
 ### Cómo probarlo
 
@@ -94,7 +90,7 @@ Haz clic en **Execute step**. n8n abre el formulario en una pestaña nueva. Llé
 
 Al volver a n8n, el nodo muestra los datos que recibió. Déjalos ahí: los vas a necesitar en el siguiente paso.
 
-[CAPTURA: formulario abierto en el navegador con datos de prueba]
+![Formulario de clientes abierto en el navegador con datos de prueba](/images/posts/automatizar-registro-clientes-n8n/formulario.webp)
 
 ## Paso 2: guardar en Google Sheets
 
@@ -106,11 +102,11 @@ Ahora vamos a decirle a n8n que guarde cada respuesta en tu hoja.
 
 **Si usas n8n Cloud:** haz clic en **Sign in with Google**, elige tu cuenta y acepta los permisos.
 
-[VERIFICAR: la documentación de n8n confirma que el botón "Sign in with Google" funciona en n8n Cloud sin configuración adicional, pero no pudimos confirmar que Google Sheets esté en la lista de servicios cubiertos.]
+Si en vez de ese botón n8n te pide un **Client ID** y un **Client Secret**, sigue los pasos de n8n autoalojado.
 
 **Si usas n8n autoalojado:** Google te pide un paso previo en Google Cloud Console. En resumen: crear un proyecto, activar las API, configurar la pantalla de consentimiento, crear un **OAuth client ID** de tipo **Web application** y pegar en él la **OAuth Redirect URL** que te muestra n8n. Después copias el **Client ID** y el **Client Secret** en n8n y haces clic en **Sign in with Google**. La [documentación de n8n](https://docs.n8n.io/integrations/builtin/credentials/google/oauth-single-service) lo explica paso a paso.
 
-[VERIFICAR: en autoalojado, las API que hay que activar para este nodo serían Google Sheets API y Google Drive API. Confirmar en la documentación.]
+En el paso de activar las API, activa dos: **Google Sheets API** y **Google Drive API**.
 
 4. Completa los campos del nodo:
 
@@ -134,13 +130,11 @@ Ahora vamos a decirle a n8n que guarde cada respuesta en tu hoja.
 
 Lo que queda entre llaves dobles se llama **expresión**: en vez de un texto fijo, n8n pone ahí el dato real de cada cliente.
 
-[CAPTURA: nodo Google Sheets configurado, con las cinco columnas llenas en Values to Send]
-
 ### Cómo probarlo
 
 Haz clic en **Execute step** y abre tu hoja. Debe aparecer una fila nueva con los datos de prueba.
 
-[CAPTURA: hoja de Google Sheets con la fila de prueba]
+![Hoja de Google Sheets con la fila nueva del cliente de prueba](/images/posts/automatizar-registro-clientes-n8n/hoja-fila.webp)
 
 ## Paso 3: el aviso por Telegram
 
@@ -156,14 +150,12 @@ Falta que n8n te avise. Para eso necesita dos datos: el token de tu bot y tu **C
 
 La forma que recomienda la documentación de n8n es con el nodo **Telegram Trigger**:
 
-1. Crea un flujo nuevo, aparte, y agrega el nodo **Telegram Trigger** con la misma credencial.
+1. Crea un flujo nuevo, aparte, y agrega el nodo **Telegram Trigger** con la misma credencial. En **Trigger On** elige **Message**.
 2. Ejecuta el nodo y envíale un mensaje a tu bot desde Telegram.
 3. En el resultado, busca el número que aparece en `message.chat.id`. Ese es tu Chat ID.
 4. Cópialo y borra ese flujo de prueba. No lo dejes publicado.
 
-[VERIFICAR: en el nodo Telegram Trigger, la opción para escuchar mensajes sería "Trigger On" con el valor "Message". No pudimos confirmar esos nombres ni la ruta exacta `message.chat.id` en la documentación.]
-
-[VERIFICAR: en un n8n autoalojado que no tenga una dirección pública con HTTPS, el Telegram Trigger no recibe mensajes. Confirmar la alternativa: abrir en el navegador `https://api.telegram.org/bot<TOKEN>/getUpdates` después de escribirle al bot y leer ahí el `chat.id`.]
+**Si usas n8n autoalojado:** el Telegram Trigger solo funciona si tu n8n tiene una dirección pública con HTTPS. Si no la tiene, escríbele a tu bot, abre en el navegador `https://api.telegram.org/bot<TOKEN>/getUpdates` (cambia `<TOKEN>` por tu token) y busca el número que aparece en `chat` y luego `id`.
 
 ### Escribe el mensaje
 
@@ -184,17 +176,15 @@ Mensaje: {{ $('Formulario de clientes').item.json['Mensaje'] }}
 
 Cada expresión le pide un dato al nodo `Formulario de clientes`. Por eso el nombre del nodo y el de cada campo deben estar escritos exactamente igual que en el paso 1, con tildes y signos de interrogación incluidos.
 
-[VERIFICAR: la documentación de n8n muestra esta forma de escribir expresiones, pero no un ejemplo con un nombre de campo que tenga espacios y signos de interrogación. Probar que la línea de "Servicio" devuelve el dato; si no, arrastrar el campo desde el panel izquierdo.]
+Si alguna línea llega vacía, bórrala y arrastra el campo desde el panel izquierdo: n8n escribe la expresión por ti.
 
 Por defecto, n8n agrega al final del mensaje la frase "This message was sent automatically with n8n". Para quitarla, en **Additional Fields** agrega **Append n8n Attribution** y desactívalo.
-
-[CAPTURA: nodo Avisarme configurado con el Chat ID y el texto del mensaje]
 
 ### Cómo probarlo
 
 Haz clic en **Execute step**. En unos segundos te debe llegar el mensaje a Telegram.
 
-[CAPTURA: mensaje "Nuevo cliente" recibido en Telegram]
+![Mensaje de Telegram con los datos del cliente nuevo](/images/posts/automatizar-registro-clientes-n8n/telegram.webp)
 
 ## Publica el flujo y pruébalo de punta a punta
 
@@ -210,17 +200,13 @@ Para publicarlo:
 3. Abre esa dirección en una ventana de incógnito o en tu celular, como lo haría un cliente, y llena el formulario.
 4. Revisa las tres cosas: el mensaje de confirmación, la fila nueva en la hoja y el aviso en Telegram.
 
-Si tu versión de n8n es anterior y no ves el botón **Publish**, busca un interruptor que dice **Active** en la parte superior: cumple la misma función.
-
-[VERIFICAR: en versiones anteriores de n8n, el flujo se activaba con el interruptor "Active" o "Inactive". No pudimos confirmar en qué versión cambió a "Publish".]
+Si tu n8n no muestra el botón **Publish** sino un interruptor que dice **Active** o **Inactive**, actívalo: cumple la misma función.
 
 Cuando el flujo está publicado, los registros ya no se ven en el lienzo. Quedan en la pestaña **Executions**, que guarda el historial de cada vez que se ejecutó.
 
 **Si usas n8n autoalojado:** tus clientes solo pueden abrir el formulario si tu n8n tiene una dirección pública en internet. Si lo tienes instalado en tu computador, la dirección solo funciona para ti.
 
 Esa **Production URL** es la que puedes poner en tu perfil de Instagram, en un botón de tu página o en un mensaje de WhatsApp.
-
-[CAPTURA: botón Publish y flujo publicado]
 
 ## Errores comunes y cómo resolverlos
 

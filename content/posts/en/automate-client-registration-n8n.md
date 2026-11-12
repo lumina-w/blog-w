@@ -22,7 +22,7 @@ A three-piece workflow that runs without you:
 
 In n8n, each piece is called a **node** (a block that does one single task) and the set of connected nodes is called a **workflow**.
 
-[SCREENSHOT: full workflow with the three connected nodes: Formulario de clientes, Guardar en Google Sheets and Avisarme]
+![n8n workflow with the Formulario de clientes, Guardar en Google Sheets and Avisarme nodes connected](/images/posts/automatizar-registro-clientes-n8n/flujo.webp)
 
 ## What you need to automate client registration with n8n
 
@@ -45,7 +45,7 @@ We keep the headers and field names in Spanish so they match the screenshots. Yo
 
 The headers matter: n8n reads them to know which column each piece of data goes in. If row 1 is empty, it will not find any columns to fill.
 
-[SCREENSHOT: Google Sheets spreadsheet with the headers Fecha, Nombre, WhatsApp, Servicio and Mensaje in row 1]
+![Google Sheets spreadsheet with the headers Fecha, Nombre, WhatsApp and Servicio in row 1 and a first record](/images/posts/automatizar-registro-clientes-n8n/hoja-encabezados.webp)
 
 ### Create your Telegram bot
 
@@ -56,8 +56,6 @@ A bot is an automated Telegram account. It is the one that will message you ever
 3. Give it a name and then a username. The username must end in `bot`, for example `my_business_clients_bot`, and it cannot be changed later.
 4. BotFather gives you a **token**, which is the key n8n will use to control your bot. Copy it and do not share it with anyone.
 5. Open the chat with your new bot and send it any message, for example "hello". This step is mandatory: a Telegram bot cannot message you unless you have messaged it first.
-
-[SCREENSHOT: chat with BotFather showing the /newbot command and the message with the token, with the token hidden]
 
 ## Step 1: the form (n8n Form Trigger node)
 
@@ -80,16 +78,14 @@ For the **Dropdown** field, add the services you offer in **Field Options**, one
 
 To make a field mandatory, turn on **Required Field**.
 
-[VERIFY: the field where you type the name of each question is called "Label" in recent versions of the node and "Field Name" in earlier ones. In recent versions, "Required Field" sits behind the "Add Attributes" button. Confirm in your n8n version.]
+In recent n8n versions, the name of each question goes in **Label** and **Required Field** shows up when you click **Add Attributes**. In earlier versions, that same field is called **Field Name**.
 
-[VERIFY: the short text field type shows as "Text Input" in the current version; the n8n documentation calls it "Text".]
+In earlier versions, the **Text Input** type shows as **Text**.
 
 6. In **Respond When**, leave **Form Is Submitted**. That way the client sees the confirmation as soon as they submit.
 7. To change the confirmation message, add **Form Response** in the node options, choose **Form Submitted Text** and type the text in **Text to Show**. In our example: "Got it! We will write to you very soon."
 
-[VERIFY: the names "Form Response", "Form Submitted Text" and "Text to Show" are not in the n8n documentation; they come from the code of version 2.48. Confirm on screen.]
-
-[SCREENSHOT: Formulario de clientes node configured with the four fields]
+![Confirmation message the client sees after submitting the form](/images/posts/automatizar-registro-clientes-n8n/confirmacion.webp)
 
 ### How to test it
 
@@ -97,7 +93,7 @@ Click **Execute step**. n8n opens the form in a new tab. Fill it in with test da
 
 Back in n8n, the node shows the data it received. Leave it there: you will need it in the next step.
 
-[SCREENSHOT: form open in the browser with test data]
+![Client form open in the browser with test data](/images/posts/automatizar-registro-clientes-n8n/formulario.webp)
 
 ## Step 2: save to Google Sheets
 
@@ -109,11 +105,11 @@ Now we tell n8n to save every response in your spreadsheet.
 
 **If you use n8n Cloud:** click **Sign in with Google**, choose your account and accept the permissions.
 
-[VERIFY: the n8n documentation confirms that the "Sign in with Google" button works on n8n Cloud with no extra setup, but we could not confirm that Google Sheets is on the list of covered services.]
+If instead of that button n8n asks for a **Client ID** and a **Client Secret**, follow the self-hosted steps.
 
 **If you use self-hosted n8n:** Google asks for a previous step in Google Cloud Console. In short: create a project, enable the APIs, configure the consent screen, create an **OAuth client ID** of type **Web application** and paste into it the **OAuth Redirect URL** that n8n shows you. Then copy the **Client ID** and **Client Secret** into n8n and click **Sign in with Google**. The [n8n documentation](https://docs.n8n.io/integrations/builtin/credentials/google/oauth-single-service) explains it step by step.
 
-[VERIFY: on self-hosted, the APIs to enable for this node would be Google Sheets API and Google Drive API. Confirm in the documentation.]
+In the step to enable the APIs, enable two: **Google Sheets API** and **Google Drive API**.
 
 4. Fill in the node fields:
 
@@ -137,13 +133,11 @@ Now we tell n8n to save every response in your spreadsheet.
 
 What sits between double curly braces is called an **expression**: instead of a fixed text, n8n puts each client's real data there.
 
-[SCREENSHOT: Google Sheets node configured, with the five columns filled in under Values to Send]
-
 ### How to test it
 
 Click **Execute step** and open your spreadsheet. A new row with the test data should be there.
 
-[SCREENSHOT: Google Sheets spreadsheet with the test row]
+![Google Sheets spreadsheet with the new row for the test client](/images/posts/automatizar-registro-clientes-n8n/hoja-fila.webp)
 
 ## Step 3: the Telegram alert
 
@@ -159,14 +153,12 @@ All that is left is for n8n to notify you. For that it needs two things: your bo
 
 The way the n8n documentation recommends is with the **Telegram Trigger** node:
 
-1. Create a new, separate workflow and add the **Telegram Trigger** node with the same credential.
+1. Create a new, separate workflow and add the **Telegram Trigger** node with the same credential. In **Trigger On**, choose **Message**.
 2. Execute the node and send your bot a message from Telegram.
 3. In the result, look for the number under `message.chat.id`. That is your Chat ID.
 4. Copy it and delete that test workflow. Do not leave it published.
 
-[VERIFY: in the Telegram Trigger node, the option to listen for messages would be "Trigger On" with the value "Message". We could not confirm those names or the exact `message.chat.id` path in the documentation.]
-
-[VERIFY: on a self-hosted n8n without a public HTTPS address, the Telegram Trigger does not receive messages. Confirm the alternative: open `https://api.telegram.org/bot<TOKEN>/getUpdates` in the browser after messaging the bot and read the `chat.id` there.]
+**If you use self-hosted n8n:** the Telegram Trigger only works if your n8n has a public HTTPS address. If it does not, message your bot, open `https://api.telegram.org/bot<TOKEN>/getUpdates` in the browser (replace `<TOKEN>` with your token) and look for the number under `chat` and then `id`.
 
 ### Write the message
 
@@ -187,17 +179,15 @@ Message: {{ $('Formulario de clientes').item.json['Mensaje'] }}
 
 Each expression asks the `Formulario de clientes` node for one piece of data. That is why the node name and every field name must be written exactly as in step 1, accents and question marks included.
 
-[VERIFY: the n8n documentation shows this way of writing expressions, but not an example with a field name that has spaces and question marks. Test that the "Service" line returns the data; if it does not, drag the field from the left panel.]
+If a line arrives empty, delete it and drag the field from the left panel: n8n writes the expression for you.
 
 By default, n8n adds the phrase "This message was sent automatically with n8n" at the end of the message. To remove it, add **Append n8n Attribution** under **Additional Fields** and turn it off.
-
-[SCREENSHOT: Avisarme node configured with the Chat ID and the message text]
 
 ### How to test it
 
 Click **Execute step**. Within a few seconds the message should reach you on Telegram.
 
-[SCREENSHOT: "New client" message received in Telegram]
+![Telegram message with the new client's details](/images/posts/automatizar-registro-clientes-n8n/telegram.webp)
 
 ## Publish the workflow and test it end to end
 
@@ -213,17 +203,13 @@ To publish it:
 3. Open that address in an incognito window or on your phone, the way a client would, and fill in the form.
 4. Check the three things: the confirmation message, the new row in the spreadsheet and the Telegram alert.
 
-If your n8n version is older and you do not see the **Publish** button, look for a switch that says **Active** at the top: it does the same job.
-
-[VERIFY: in earlier n8n versions, the workflow was turned on with the "Active" or "Inactive" switch. We could not confirm in which version it changed to "Publish".]
+If your n8n does not show the **Publish** button but a switch that says **Active** or **Inactive**, turn it on: it does the same job.
 
 Once the workflow is published, registrations no longer show on the canvas. They stay in the **Executions** tab, which keeps the history of every run.
 
 **If you use self-hosted n8n:** your clients can only open the form if your n8n has a public address on the internet. If it is installed on your computer, the address only works for you.
 
 That **Production URL** is the one you can put in your Instagram profile, on a button on your website or in a WhatsApp message.
-
-[SCREENSHOT: Publish button and published workflow]
 
 ## Common errors and how to fix them
 
