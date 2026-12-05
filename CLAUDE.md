@@ -1,9 +1,17 @@
 # CLAUDE.md
 
-> Última actualización: 2026-10-02
+> Última actualización: 2026-12-05
 
 Guía para agentes que trabajan en este repo. Para humanos, empieza por
 [`README.md`](README.md).
+
+## Estándar obligatorio
+
+@.agents/agent-standard.md
+
+Estándar de agentes de Lúmina W, copia exacta de `docs/agent-standard.md` de
+`lumina-w/engineering-standards` (`v0.12.0`). No se edita aquí. Lo que sigue
+en este archivo es propio del repo y gana donde se solapa.
 
 ## Qué es
 
@@ -93,7 +101,8 @@ Vercel genera además un preview por cada PR abierto.
 
 Todos los jobs de CI y automatización corren en `ubuntu-latest`, los runners de
 GitHub. El repo es público: esos runners son gratis y no dependen de la
-facturación de la org. Los workflows compartidos de `lumina-w/agents` reciben
+facturación de la org. Los workflows compartidos (de `lumina-w/engineering-standards`, fijados a un tag
+`vX.Y.Z`, y el agente y la revisión de código de `lumina-w/agents@v5`) reciben
 `runner-label: ubuntu-latest`.
 
 No vuelvas a `[self-hosted, build, lumina-w]`: ese runner está en el grupo
