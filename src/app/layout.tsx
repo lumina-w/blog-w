@@ -39,7 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description,
     metadataBase: new URL(SITE_URL),
-    icons: { icon: '/brand/logo.ico' },
+    icons: { icon: '/brand/logo.ico', apple: '/brand/apple-touch-icon.png' },
     alternates: {
       types: { 'application/rss+xml': [{ url: absoluteUrl('/feed.xml', locale), title: `${SITE.name} · ${SITE.brand} (RSS)` }] },
     },
