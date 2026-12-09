@@ -13,6 +13,7 @@ Pending work on this repository. Each item says what is missing and who it depen
 - [Backlog](#backlog)
 - [Risks](#risks)
 - [Metrics to follow](#metrics-to-follow)
+- [Brand icons](#brand-icons)
 - [Engineering standards adoption (audit 2026-12-07)](#engineering-standards-adoption-audit-2026-12-07)
   - [1. Agent and git flow text](#1-agent-and-git-flow-text)
   - [2. Enforcement layers](#2-enforcement-layers)
@@ -103,6 +104,10 @@ Possible models: sponsorship and paid tiers, affiliate links, a consulting offer
 - Email delivery (Brevo).
 - Page speed (Vercel Analytics).
 - 30-day retention.
+
+## Brand icons
+
+- [ ] **Square favicon and apple-touch icon**: `public/brand/logo.ico` is the rectangular logo (256x162); replace it with a square `.ico` (16, 32, 48 px) from the brand master, add `public/brand/apple-touch-icon.png` (180) and declare it as `apple` in the `icons` metadata of `src/app/layout.tsx`. Add the square brand logo (`public/brand/lumina-w-logo.png` and `.webp`, 512 px). The change is on the branch `chore/refresh-brand-icons` (pushed, no pull request yet). Depends on: the owner.
 
 ## Engineering standards adoption (audit 2026-12-07)
 
