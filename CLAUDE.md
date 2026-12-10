@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-> Última actualización: 2026-12-05
+> Última actualización: 2026-12-07
 
 Guía para agentes que trabajan en este repo. Para humanos, empieza por
 [`README.md`](README.md).
@@ -10,7 +10,7 @@ Guía para agentes que trabajan en este repo. Para humanos, empieza por
 @.agents/agent-standard.md
 
 Estándar de agentes de Lúmina W, copia exacta de `docs/agent-standard.md` de
-`lumina-w/engineering-standards` (`v0.18.1`). No se edita aquí. Lo que sigue
+`lumina-w/engineering-standards` (`v1.4.0`). No se edita aquí. Lo que sigue
 en este archivo es propio del repo y gana donde se solapa.
 
 ## Qué es
@@ -165,7 +165,7 @@ archivos: vive en uno solo y los demás lo enlazan.
 | Idiomas, rutas traducidas, textos | [`docs/I18N.md`](docs/I18N.md) |
 | `content/posts`, banners, imágenes de posts | [`docs/CONTENT.md`](docs/CONTENT.md) |
 | Tokens, componentes del design system | [`DESIGN.md`](DESIGN.md) |
-| Prioridades, lo hecho o lo pendiente | [`ROADMAP.md`](ROADMAP.md) |
+| Prioridades y lo pendiente | [`docs/roadmap.md`](docs/roadmap.md) |
 | Comandos, estructura, requisitos | [`README.md`](README.md) |
 
 ## Reparto con Codex
